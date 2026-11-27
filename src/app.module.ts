@@ -8,6 +8,8 @@ import { AdminManagementModule } from './admin-management/admin-management.modul
 import { StorageModule } from './storage/storage.module';
 import { WeddingModule } from './wedding/wedding.module';
 import { GuestModule } from './guest/guest.module';
+import { PdfModule } from './pdf/pdf.module';
+import { InviteModule } from './invite/invite.module';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { GuestModule } from './guest/guest.module';
     StorageModule,
     WeddingModule,
     GuestModule,
+    PdfModule,
+    InviteModule,
     ThrottlerModule.forRoot([
       {
         // Matches the previous global express-rate-limit: 200 req / 15 min per IP.
