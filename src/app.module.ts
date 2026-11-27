@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { HealthController } from './health/health.controller';
+
+@Module({
+  imports: [
+    ThrottlerModule.forRoot([
+      {
+        // Matches the previous global express-rate-limit: 200 req / 15 min per IP.
+        ttl: 15 * 60 * 1000,
+        limit: 200,
+      },
+    ]),
+  ],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}
