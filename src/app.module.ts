@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { HealthController } from './health/health.controller';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
+    CommonModule,
     ThrottlerModule.forRoot([
       {
         // Matches the previous global express-rate-limit: 200 req / 15 min per IP.
