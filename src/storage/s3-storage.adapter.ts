@@ -5,7 +5,6 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { config } from '../config/env';
 import {
@@ -84,23 +83,6 @@ export class S3StorageAdapter implements MediaStorageAdapter {
     );
 
     return { publicUrl: this.buildPublicUrl(key), key };
-  }
-
-  async getPresignedUploadUrl(adminId: string, purpose: UploadPurpose, mimeType: AllowedMimeType) {
-    const key = this.buildKey(adminId, purpose, mimeType);
-    const command = new PutObjectCommand({
-      Bucket: config.aws.s3Bucket,
-      Key: key,
-      ContentType: mimeType,
-      CacheControl: 'max-age=31536000',
-    });
-    const uploadUrl = await getSignedUrl(this.client, command, { expiresIn: config.aws.presignedUrlExpires });
-    return { uploadUrl, publicUrl: this.buildPublicUrl(key), key };
-  }
-
-  async getPresignedReadUrl(key: string): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: config.aws.s3Bucket, Key: key });
-    return getSignedUrl(this.client, command, { expiresIn: 3600 });
   }
 
   async deleteObject(key: string): Promise<void> {

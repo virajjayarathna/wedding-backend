@@ -33,12 +33,6 @@ export interface MediaStorageAdapter {
     mimeType: AllowedMimeType,
     buffer: Buffer,
   ): Promise<{ publicUrl: string; key: string }>;
-  getPresignedUploadUrl(
-    adminId: string,
-    purpose: UploadPurpose,
-    mimeType: AllowedMimeType,
-  ): Promise<{ uploadUrl: string; publicUrl: string; key: string }>;
-  getPresignedReadUrl(key: string): Promise<string>;
   deleteObject(key: string): Promise<void>;
   getObjectStream(key: string): Promise<ObjectStream>;
 }

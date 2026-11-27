@@ -4,8 +4,14 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { patchNestJsSwagger } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import { config } from './config/env';
+
+// Lets @nestjs/swagger read the shape of nestjs-zod DTOs (createZodDto
+// classes) when generating the OpenAPI document — without this, every
+// zod-validated request body would show up as an empty object in /v1/docs.
+patchNestJsSwagger();
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
