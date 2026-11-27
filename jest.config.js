@@ -8,4 +8,7 @@ module.exports = {
   transform: {
     ...tsJestTransformCfg,
   },
+  // Nest build output (dist/) also contains compiled *.spec.js files —
+  // without this they get picked up as a second, stale copy of every test.
+  testPathIgnorePatterns: ["/node_modules/", "/dist/"],
 };
