@@ -1,0 +1,77 @@
+import { WeddingService } from './wedding.service';
+import { BadRequestError, ConflictError, NotFoundError } from '../common/errors';
+
+function prismaStub() {
+  return {
+    weddingDetails: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      upsert: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    admin: { findUnique: jest.fn() },
+  } as any;
+}
+
+function storageStub() {
+  return {
+    extractKeyFromUrl: jest.fn((url: string) => (url.includes('media') ? 'some/key.jpg' : null)),
+    buildPublicUrl: jest.fn((key: string) => `http://proxy/v1/media/${key}`),
+    uploadFile: jest.fn().mockResolvedValue({ publicUrl: 'http://proxy/v1/media/new.jpg', key: 'new.jpg' }),
+    deleteObject: jest.fn().mockResolvedValue(undefined),
+  } as any;
+}
+
+describe('WeddingService', () => {
+  describe('upsertWedding', () => {
+    it('throws ConflictError when another admin already owns the slug', async () => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findFirst.mockResolvedValue({ id: 'other' });
+      const service = new WeddingService(prisma, storageStub());
+      await expect(
+        service.upsertWedding('admin_1', { weddingSlug: 'taken', weddingDate: '2026-01-01T00:00:00Z' } as any),
+      ).rejects.toBeInstanceOf(ConflictError);
+    });
+  });
+
+  describe('uploadPhoto', () => {
+    it('rejects an unknown purpose', async () => {
+      const service = new WeddingService(prismaStub(), storageStub());
+      await expect(service.uploadPhoto('admin_1', 'not-a-purpose', 'image/jpeg', Buffer.from(''))).rejects.toBeInstanceOf(
+        BadRequestError,
+      );
+    });
+
+    it('rejects a disallowed mime type', async () => {
+      const service = new WeddingService(prismaStub(), storageStub());
+      await expect(service.uploadPhoto('admin_1', 'cover', 'application/pdf', Buffer.from(''))).rejects.toBeInstanceOf(
+        BadRequestError,
+      );
+    });
+
+    it('writes the resolved field for a single-image purpose and deletes the old object', async () => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue({ coverPhotoUrl: 'http://proxy/v1/media/old.jpg' });
+      const storage = storageStub();
+      const service = new WeddingService(prisma, storage);
+
+      const result = await service.uploadPhoto('admin_1', 'cover', 'image/jpeg', Buffer.from('x'));
+
+      expect(result.publicUrl).toBe('http://proxy/v1/media/new.jpg');
+      expect(prisma.weddingDetails.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { coverPhotoUrl: 'http://proxy/v1/media/new.jpg' } }),
+      );
+      expect(storage.deleteObject).toHaveBeenCalledWith('some/key.jpg');
+    });
+  });
+
+  describe('togglePublish', () => {
+    it('throws NotFoundError when the wedding has not been created yet', async () => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue(null);
+      const service = new WeddingService(prisma, storageStub());
+      await expect(service.togglePublish('admin_1')).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+});
