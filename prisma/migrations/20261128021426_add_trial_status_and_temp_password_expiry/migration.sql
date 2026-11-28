@@ -1,0 +1,6 @@
+-- AlterEnum
+ALTER TYPE "AdminStatus" ADD VALUE 'TRIAL';
+
+-- AlterTable
+ALTER TABLE "Admin" ADD COLUMN     "isTemporaryPassword" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN     "passwordSetAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

@@ -29,6 +29,11 @@ model Admin {
   ceremonyType      CeremonyType    @default(WEDDING)
   subscriptionStart DateTime?
   subscriptionEnd   DateTime?
+  // When passwordHash was last set (on creation or a superadmin reset).
+  // Combined with isTemporaryPassword to expire a temp password after
+  // config.tempPassword.expiryMinutes — see AuthService.loginAdmin.
+  passwordSetAt       DateTime      @default(now())
+  isTemporaryPassword Boolean       @default(true)
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   wedding           WeddingDetails?
@@ -140,6 +145,9 @@ model Guest {
 
 enum AdminStatus {
   PENDING
+  // No subscription dates set yet. Auto-created this way; auto-suspended
+  // after config.trial.days — see AdminExpiryService.disableLapsedTrials.
+  TRIAL
   ACTIVE
   SUSPENDED
   EXPIRED

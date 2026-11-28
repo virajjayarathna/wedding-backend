@@ -30,9 +30,15 @@ import { AllExceptionsFilter } from './all-exceptions.filter';
     RolesGuard,
     SubscriptionGuard,
     { provide: APP_PIPE, useClass: ZodValidationPipe },
-    { provide: APP_FILTER, useClass: DomainErrorFilter },
-    { provide: APP_FILTER, useClass: PrismaErrorFilter },
+    // Nest resolves multiple APP_FILTER providers in REVERSE registration
+    // order (last provider here runs first), so the generic catch-all must
+    // be listed first and the most specific filters last — otherwise
+    // AllExceptionsFilter's bare @Catch() swallows every DomainError /
+    // Prisma error before DomainErrorFilter/PrismaErrorFilter ever run,
+    // turning every ForbiddenError/ConflictError/etc. into a bare 500.
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_FILTER, useClass: PrismaErrorFilter },
+    { provide: APP_FILTER, useClass: DomainErrorFilter },
   ],
   exports: [PrismaService, JwtModule, JwtAuthGuard, RolesGuard, SubscriptionGuard],
 })

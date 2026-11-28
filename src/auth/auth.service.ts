@@ -4,6 +4,8 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../common/prisma.service';
 import { NotFoundError, UnauthorizedError, ForbiddenError } from '../common/errors';
 import { UserRole } from '../common/guards/jwt-auth.guard';
+import { normalizeEmail } from '../common/email.util';
+import { config } from '../config/env';
 
 @Injectable()
 export class AuthService {
@@ -17,7 +19,7 @@ export class AuthService {
   }
 
   async loginSuperAdmin(email: string, password: string) {
-    const admin = await this.prisma.superAdmin.findUnique({ where: { email } });
+    const admin = await this.prisma.superAdmin.findUnique({ where: { email: normalizeEmail(email) } });
     if (!admin) throw new UnauthorizedError('Email not found');
 
     const valid = await bcrypt.compare(password, admin.passwordHash);
@@ -28,12 +30,33 @@ export class AuthService {
   }
 
   async loginAdmin(email: string, password: string) {
-    const admin = await this.prisma.admin.findUnique({ where: { email } });
+    const admin = await this.prisma.admin.findUnique({ where: { email: normalizeEmail(email) } });
     if (!admin) throw new UnauthorizedError('Email not found');
     if (admin.status === 'SUSPENDED') throw new ForbiddenError('Account suspended. Contact support.');
 
+    // Lazily catch a subscription that lapsed since the last daily sweep
+    // (AdminExpiryService), so login is never stale by up to 24h.
+    const hasLapsed = admin.subscriptionEnd !== null && admin.subscriptionEnd < new Date();
+    if (admin.status === 'EXPIRED' || hasLapsed) {
+      if (admin.status !== 'EXPIRED') {
+        await this.prisma.admin.update({ where: { id: admin.id }, data: { status: 'EXPIRED' } });
+      }
+      throw new ForbiddenError('Subscription has expired. Contact your administrator to renew.');
+    }
+
+    if (admin.isTemporaryPassword) {
+      const expiryMs = config.tempPassword.expiryMinutes * 60 * 1000;
+      if (Date.now() - admin.passwordSetAt.getTime() > expiryMs) {
+        throw new ForbiddenError('Temporary password has expired. Ask your administrator to reset it.');
+      }
+    }
+
     const valid = await bcrypt.compare(password, admin.passwordHash);
     if (!valid) throw new UnauthorizedError('Password incorrect');
+
+    if (admin.isTemporaryPassword) {
+      await this.prisma.admin.update({ where: { id: admin.id }, data: { isTemporaryPassword: false } });
+    }
 
     const token = this.signToken(admin.id, admin.email, 'ADMIN');
     return {

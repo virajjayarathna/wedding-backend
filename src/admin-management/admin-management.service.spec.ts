@@ -28,7 +28,7 @@ describe('AdminManagementService', () => {
       ).rejects.toBeInstanceOf(ConflictError);
     });
 
-    it('defaults status to ACTIVE when both subscription dates are given, PENDING otherwise', async () => {
+    it('defaults status to ACTIVE when both subscription dates are given, TRIAL otherwise', async () => {
       const prisma = prismaStub();
       prisma.admin.findUnique.mockResolvedValue(null);
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
@@ -47,8 +47,36 @@ describe('AdminManagementService', () => {
 
       await service.createAdmin({ email: 'b@example.com', displayName: 'B', temporaryPassword: 'longenough' } as any);
       expect(prisma.admin.create).toHaveBeenLastCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ status: 'PENDING' }) }),
+        expect.objectContaining({ data: expect.objectContaining({ status: 'TRIAL' }) }),
       );
+    });
+
+    it('marks the new password as temporary, timestamped now', async () => {
+      const prisma = prismaStub();
+      prisma.admin.findUnique.mockResolvedValue(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+      const service = new AdminManagementService(prisma);
+
+      await service.createAdmin({ email: 'a@example.com', displayName: 'A', temporaryPassword: 'longenough' } as any);
+      expect(prisma.admin.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ isTemporaryPassword: true, passwordSetAt: expect.any(Date) }),
+        }),
+      );
+    });
+  });
+
+  describe('resetAdminPassword', () => {
+    it('re-marks the password as temporary so the expiry window restarts', async () => {
+      const prisma = prismaStub();
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+      const service = new AdminManagementService(prisma);
+
+      await service.resetAdminPassword('a1', 'newlongpassword');
+      expect(prisma.admin.update).toHaveBeenCalledWith({
+        where: { id: 'a1' },
+        data: { passwordHash: 'hashed', passwordSetAt: expect.any(Date), isTemporaryPassword: true },
+      });
     });
   });
 

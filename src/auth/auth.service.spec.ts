@@ -53,9 +53,62 @@ describe('AuthService', () => {
         email: 'a@example.com',
         passwordHash: 'hash',
         status: 'SUSPENDED',
+        subscriptionEnd: null,
+        isTemporaryPassword: false,
       });
       const service = new AuthService(prisma, jwtService);
       await expect(service.loginAdmin('a@example.com', 'pw')).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it('throws ForbiddenError and flips status to EXPIRED when subscriptionEnd has lapsed', async () => {
+      const prisma = prismaStub();
+      prisma.admin.update = jest.fn();
+      prisma.admin.findUnique.mockResolvedValue({
+        id: 'a1',
+        email: 'a@example.com',
+        passwordHash: 'hash',
+        status: 'ACTIVE',
+        subscriptionEnd: new Date(Date.now() - 1000),
+        isTemporaryPassword: false,
+      });
+      const service = new AuthService(prisma, jwtService);
+      await expect(service.loginAdmin('a@example.com', 'pw')).rejects.toBeInstanceOf(ForbiddenError);
+      expect(prisma.admin.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { status: 'EXPIRED' } });
+    });
+
+    it('throws ForbiddenError when the temporary password has expired, before checking the password', async () => {
+      const prisma = prismaStub();
+      prisma.admin.findUnique.mockResolvedValue({
+        id: 'a1',
+        email: 'a@example.com',
+        passwordHash: 'hash',
+        status: 'ACTIVE',
+        subscriptionEnd: null,
+        isTemporaryPassword: true,
+        passwordSetAt: new Date(Date.now() - 11 * 60 * 1000),
+      });
+      const service = new AuthService(prisma, jwtService);
+      await expect(service.loginAdmin('a@example.com', 'pw')).rejects.toBeInstanceOf(ForbiddenError);
+      expect(bcrypt.compare).not.toHaveBeenCalled();
+    });
+
+    it('clears isTemporaryPassword after a successful first login within the window', async () => {
+      const prisma = prismaStub();
+      prisma.admin.update = jest.fn();
+      prisma.admin.findUnique.mockResolvedValue({
+        id: 'a1',
+        email: 'a@example.com',
+        passwordHash: 'hash',
+        displayName: 'A',
+        status: 'ACTIVE',
+        subscriptionEnd: null,
+        isTemporaryPassword: true,
+        passwordSetAt: new Date(),
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      const service = new AuthService(prisma, jwtService);
+      await service.loginAdmin('a@example.com', 'correct');
+      expect(prisma.admin.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { isTemporaryPassword: false } });
     });
   });
 

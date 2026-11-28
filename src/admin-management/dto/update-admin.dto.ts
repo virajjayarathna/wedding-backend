@@ -1,10 +1,27 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { normalizeEmail, isSimpleEmail } from '../../common/email.util';
+import { validatePhoneE164 } from '../../common/phone.util';
 
 export const updateAdminSchema = z.object({
-  email: z.string().email().optional(),
+  email: z
+    .string()
+    .trim()
+    .transform(normalizeEmail)
+    .refine(isSimpleEmail, { message: 'Enter a valid email using only letters, numbers and . _ % + - characters.' })
+    .optional(),
   displayName: z.string().min(2).optional(),
-  phone: z.string().optional(),
+  phone: z
+    .string()
+    .trim()
+    .optional()
+    .superRefine((value, ctx) => {
+      if (!value) return;
+      const result = validatePhoneE164(value);
+      if (!result.valid) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: result.error });
+      }
+    }),
   ceremonyType: z.enum(['WEDDING', 'HOME_COMING']).optional(),
 });
 

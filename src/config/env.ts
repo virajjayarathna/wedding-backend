@@ -35,4 +35,17 @@ export const config = {
   },
 
   guestInviteBaseUrl: process.env.GUEST_INVITE_BASE_URL || 'http://localhost:3001',
+
+  tempPassword: {
+    // Minutes a freshly created/reset admin password stays valid for. After
+    // this window the admin must ask the superadmin to reset it again —
+    // see AuthService.loginAdmin.
+    expiryMinutes: parseInt(process.env.TEMP_PASSWORD_EXPIRY_MINUTES || '10', 10),
+  },
+
+  trial: {
+    // Admins created with no subscription dates start in TRIAL; past this
+    // many days since createdAt, AdminExpiryService suspends them.
+    days: parseInt(process.env.TRIAL_PERIOD_DAYS || '7', 10),
+  },
 };

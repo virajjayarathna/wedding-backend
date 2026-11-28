@@ -70,6 +70,7 @@ export class AdminManagementService {
     if (existing) throw new ConflictError('An admin with this email already exists');
 
     const passwordHash = await bcrypt.hash(body.temporaryPassword, 12);
+    const hasSubscriptionDates = Boolean(body.subscriptionStart && body.subscriptionEnd);
 
     return this.prisma.admin.create({
       data: {
@@ -77,8 +78,10 @@ export class AdminManagementService {
         displayName: body.displayName,
         phone: body.phone,
         passwordHash,
+        passwordSetAt: new Date(),
+        isTemporaryPassword: true,
         ceremonyType: body.ceremonyType ?? 'WEDDING',
-        status: body.subscriptionStart && body.subscriptionEnd ? 'ACTIVE' : 'PENDING',
+        status: hasSubscriptionDates ? 'ACTIVE' : 'TRIAL',
         subscriptionStart: body.subscriptionStart ? new Date(body.subscriptionStart) : null,
         subscriptionEnd: body.subscriptionEnd ? new Date(body.subscriptionEnd) : null,
       },
@@ -136,6 +139,11 @@ export class AdminManagementService {
 
   async resetAdminPassword(id: string, newPassword: string) {
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await this.prisma.admin.update({ where: { id }, data: { passwordHash } });
+    // A reset password is temporary again, subject to the same expiry
+    // window as a brand-new account — see AuthService.loginAdmin.
+    await this.prisma.admin.update({
+      where: { id },
+      data: { passwordHash, passwordSetAt: new Date(), isTemporaryPassword: true },
+    });
   }
 }
