@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: wedding
       POSTGRES_DB: wedding-db
     ports:
-      - "5432:5432"
+      # Host port 5433, not 5432 — another project's postgres container may
+      # already hold 5432 on this machine. Container-internal port stays 5432.
+      - "5433:5432"
     volumes:
       - wedding-db-data:/var/lib/postgresql/data
     healthcheck:
