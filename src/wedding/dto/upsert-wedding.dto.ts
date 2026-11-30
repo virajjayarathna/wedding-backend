@@ -30,12 +30,8 @@ export const upsertWeddingSchema = z.object({
   venueName: z.string().optional(),
   venueAddress: z.string().optional(),
   venueMapsUrl: z.string().optional().nullable(),
-  bridePhone: z.string().optional(),
-  groomPhone: z.string().optional(),
   brideFatherName: z.string().optional().nullable(),
-  brideFatherPhone: z.string().optional().nullable(),
   groomFatherName: z.string().optional().nullable(),
-  groomFatherPhone: z.string().optional().nullable(),
   musicUrl: z.string().optional().nullable(),
   musicType: z.enum(['SPOTIFY', 'UPLOAD']).optional().nullable(),
   // ── Theme ──────────────────────────────────────────────────────────────
