@@ -75,6 +75,7 @@ export class AuthService {
         role: 'ADMIN' as const,
         status: admin.status,
         subscriptionEnd: admin.subscriptionEnd,
+        mustChangePassword: admin.mustChangePassword,
       },
     };
   }
@@ -91,9 +92,24 @@ export class AuthService {
         subscriptionStart: true,
         subscriptionEnd: true,
         createdAt: true,
+        mustChangePassword: true,
       },
     });
     if (!admin) throw new NotFoundError('Admin not found');
     return admin;
+  }
+
+  async changeAdminPassword(adminId: string, currentPassword: string, newPassword: string) {
+    const admin = await this.prisma.admin.findUnique({ where: { id: adminId } });
+    if (!admin) throw new NotFoundError('Admin not found');
+
+    const valid = await bcrypt.compare(currentPassword, admin.passwordHash);
+    if (!valid) throw new UnauthorizedError('Current password is incorrect');
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await this.prisma.admin.update({
+      where: { id: adminId },
+      data: { passwordHash, passwordSetAt: new Date(), isTemporaryPassword: false, mustChangePassword: false },
+    });
   }
 }

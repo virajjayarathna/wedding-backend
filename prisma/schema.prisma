@@ -34,6 +34,11 @@ model Admin {
   // config.tempPassword.expiryMinutes — see AuthService.loginAdmin.
   passwordSetAt       DateTime      @default(now())
   isTemporaryPassword Boolean       @default(true)
+  // Separate from isTemporaryPassword, which AuthService.loginAdmin clears
+  // on first successful login (it only gates the temp-password expiry
+  // window). This stays true — prompting the dashboard reminder — until the
+  // admin actually sets their own password via AuthService.changeAdminPassword.
+  mustChangePassword  Boolean       @default(true)
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   wedding           WeddingDetails?

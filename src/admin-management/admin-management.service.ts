@@ -107,6 +107,7 @@ export class AdminManagementService {
         passwordHash,
         passwordSetAt: new Date(),
         isTemporaryPassword: true,
+        mustChangePassword: true,
         ceremonyType: body.ceremonyType ?? 'WEDDING',
         status: hasSubscriptionDates ? 'ACTIVE' : 'TRIAL',
         subscriptionStart: body.subscriptionStart ? new Date(body.subscriptionStart) : null,
@@ -187,7 +188,7 @@ export class AdminManagementService {
     // window as a brand-new account — see AuthService.loginAdmin.
     await this.prisma.admin.update({
       where: { id },
-      data: { passwordHash, passwordSetAt: new Date(), isTemporaryPassword: true },
+      data: { passwordHash, passwordSetAt: new Date(), isTemporaryPassword: true, mustChangePassword: true },
     });
   }
 }

@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -32,5 +33,14 @@ export class AuthController {
   async getAdminMe(@CurrentUser() user: JwtPayload) {
     const data = await this.authService.getAdminMe(user.id);
     return { success: true, data };
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Patch('admin/change-password')
+  async changeAdminPassword(@CurrentUser() user: JwtPayload, @Body() body: ChangePasswordDto) {
+    await this.authService.changeAdminPassword(user.id, body.currentPassword, body.newPassword);
+    return { success: true, message: 'Password changed successfully' };
   }
 }
