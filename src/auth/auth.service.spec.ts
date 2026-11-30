@@ -76,6 +76,26 @@ describe('AuthService', () => {
       expect(prisma.admin.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { status: 'EXPIRED' } });
     });
 
+    it('reactivates and allows login when status is EXPIRED but subscriptionEnd was renewed into the future', async () => {
+      const prisma = prismaStub();
+      prisma.admin.update = jest.fn();
+      prisma.admin.findUnique.mockResolvedValue({
+        id: 'a1',
+        email: 'a@example.com',
+        passwordHash: 'hash',
+        displayName: 'A',
+        status: 'EXPIRED',
+        subscriptionEnd: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        isTemporaryPassword: false,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      const service = new AuthService(prisma, jwtService);
+
+      const result = await service.loginAdmin('a@example.com', 'correct');
+      expect(prisma.admin.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { status: 'ACTIVE' } });
+      expect(result.user.status).toBe('ACTIVE');
+    });
+
     it('throws ForbiddenError when the temporary password has expired, before checking the password', async () => {
       const prisma = prismaStub();
       prisma.admin.findUnique.mockResolvedValue({

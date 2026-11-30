@@ -34,10 +34,17 @@ export class AuthService {
     if (!admin) throw new UnauthorizedError('Email not found');
     if (admin.status === 'SUSPENDED') throw new ForbiddenError('Account suspended. Contact support.');
 
-    // Lazily catch a subscription that lapsed since the last daily sweep
-    // (AdminExpiryService), so login is never stale by up to 24h.
-    const hasLapsed = admin.subscriptionEnd !== null && admin.subscriptionEnd < new Date();
-    if (admin.status === 'EXPIRED' || hasLapsed) {
+    // Lazily catch a subscription that lapsed or was renewed since the last
+    // daily sweep (AdminExpiryService), so login is never stale by up to
+    // 24h in either direction.
+    const now = new Date();
+    const hasLapsed = admin.subscriptionEnd !== null && admin.subscriptionEnd < now;
+    const wasRenewed = admin.status === 'EXPIRED' && admin.subscriptionEnd !== null && admin.subscriptionEnd >= now;
+
+    if (wasRenewed) {
+      await this.prisma.admin.update({ where: { id: admin.id }, data: { status: 'ACTIVE' } });
+      admin.status = 'ACTIVE';
+    } else if (admin.status === 'EXPIRED' || hasLapsed) {
       if (admin.status !== 'EXPIRED') {
         await this.prisma.admin.update({ where: { id: admin.id }, data: { status: 'EXPIRED' } });
       }

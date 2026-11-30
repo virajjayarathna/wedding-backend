@@ -6,9 +6,25 @@ jest.mock('bcryptjs');
 
 function prismaStub() {
   return {
-    admin: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    admin: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), count: jest.fn() },
     guest: { count: jest.fn() },
   } as any;
+}
+
+function adminExpiryStub() {
+  return {
+    expireLapsedAdmins: jest.fn().mockResolvedValue(0),
+    reactivateRenewedAdmins: jest.fn().mockResolvedValue(0),
+    disableLapsedTrials: jest.fn().mockResolvedValue(0),
+  } as any;
+}
+
+function emailServiceStub() {
+  return { sendAdminWelcomeEmail: jest.fn().mockResolvedValue(undefined) } as any;
+}
+
+function buildService(prisma = prismaStub(), adminExpiry = adminExpiryStub(), email = emailServiceStub()) {
+  return { service: new AdminManagementService(prisma, adminExpiry, email), prisma, adminExpiry, email };
 }
 
 describe('AdminManagementService', () => {
@@ -16,9 +32,8 @@ describe('AdminManagementService', () => {
 
   describe('createAdmin', () => {
     it('throws ConflictError when the email is already taken', async () => {
-      const prisma = prismaStub();
+      const { service, prisma } = buildService();
       prisma.admin.findUnique.mockResolvedValue({ id: 'existing' });
-      const service = new AdminManagementService(prisma);
       await expect(
         service.createAdmin({
           email: 'a@example.com',
@@ -29,10 +44,10 @@ describe('AdminManagementService', () => {
     });
 
     it('defaults status to ACTIVE when both subscription dates are given, TRIAL otherwise', async () => {
-      const prisma = prismaStub();
+      const { service, prisma } = buildService();
       prisma.admin.findUnique.mockResolvedValue(null);
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
-      const service = new AdminManagementService(prisma);
+      prisma.admin.create.mockResolvedValue({ id: 'a1', email: 'a@example.com', displayName: 'A', status: 'ACTIVE', ceremonyType: 'WEDDING', subscriptionEnd: null, phone: null });
 
       await service.createAdmin({
         email: 'a@example.com',
@@ -45,6 +60,7 @@ describe('AdminManagementService', () => {
         expect.objectContaining({ data: expect.objectContaining({ status: 'ACTIVE' }) }),
       );
 
+      prisma.admin.create.mockResolvedValue({ id: 'b1', email: 'b@example.com', displayName: 'B', status: 'TRIAL', ceremonyType: 'WEDDING', subscriptionEnd: null, phone: null });
       await service.createAdmin({ email: 'b@example.com', displayName: 'B', temporaryPassword: 'longenough' } as any);
       expect(prisma.admin.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ status: 'TRIAL' }) }),
@@ -52,10 +68,10 @@ describe('AdminManagementService', () => {
     });
 
     it('marks the new password as temporary, timestamped now', async () => {
-      const prisma = prismaStub();
+      const { service, prisma } = buildService();
       prisma.admin.findUnique.mockResolvedValue(null);
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
-      const service = new AdminManagementService(prisma);
+      prisma.admin.create.mockResolvedValue({ id: 'a1', email: 'a@example.com', displayName: 'A', status: 'TRIAL', ceremonyType: 'WEDDING', subscriptionEnd: null, phone: null });
 
       await service.createAdmin({ email: 'a@example.com', displayName: 'A', temporaryPassword: 'longenough' } as any);
       expect(prisma.admin.create).toHaveBeenCalledWith(
@@ -64,13 +80,44 @@ describe('AdminManagementService', () => {
         }),
       );
     });
+
+    it('fires the welcome email with the plaintext temporary password', async () => {
+      const { service, prisma, email } = buildService();
+      prisma.admin.findUnique.mockResolvedValue(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+      prisma.admin.create.mockResolvedValue({
+        id: 'a1',
+        email: 'a@example.com',
+        displayName: 'A',
+        status: 'TRIAL',
+        ceremonyType: 'WEDDING',
+        subscriptionEnd: null,
+        phone: '+94701234567',
+      });
+
+      await service.createAdmin({ email: 'a@example.com', displayName: 'A', temporaryPassword: 'plaintext-pw' } as any);
+      expect(email.sendAdminWelcomeEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'a@example.com', temporaryPassword: 'plaintext-pw', phone: '+94701234567' }),
+      );
+    });
+
+    it('does not fail createAdmin when the welcome email rejects', async () => {
+      const { service, prisma, email } = buildService();
+      prisma.admin.findUnique.mockResolvedValue(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+      prisma.admin.create.mockResolvedValue({ id: 'a1', email: 'a@example.com', displayName: 'A', status: 'TRIAL', ceremonyType: 'WEDDING', subscriptionEnd: null, phone: null });
+      email.sendAdminWelcomeEmail.mockRejectedValue(new Error('smtp down'));
+
+      await expect(
+        service.createAdmin({ email: 'a@example.com', displayName: 'A', temporaryPassword: 'longenough' } as any),
+      ).resolves.toMatchObject({ id: 'a1' });
+    });
   });
 
   describe('resetAdminPassword', () => {
     it('re-marks the password as temporary so the expiry window restarts', async () => {
-      const prisma = prismaStub();
+      const { service, prisma } = buildService();
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
-      const service = new AdminManagementService(prisma);
 
       await service.resetAdminPassword('a1', 'newlongpassword');
       expect(prisma.admin.update).toHaveBeenCalledWith({
@@ -82,12 +129,32 @@ describe('AdminManagementService', () => {
 
   describe('updateSubscription', () => {
     it('only writes the fields that were actually provided', async () => {
-      const prisma = prismaStub();
-      const service = new AdminManagementService(prisma);
+      const { service, prisma } = buildService();
       await service.updateSubscription('a1', { status: 'SUSPENDED' } as any);
       expect(prisma.admin.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: { status: 'SUSPENDED' } }),
       );
+    });
+  });
+
+  describe('listAdmins / getDashboard', () => {
+    it('refreshes lapsed statuses before querying', async () => {
+      const { service, prisma, adminExpiry } = buildService();
+      prisma.admin.findMany = jest.fn().mockResolvedValue([]);
+      prisma.admin.count.mockResolvedValue(0);
+
+      await service.listAdmins({ page: 1, limit: 20 });
+      expect(adminExpiry.expireLapsedAdmins).toHaveBeenCalled();
+      expect(adminExpiry.reactivateRenewedAdmins).toHaveBeenCalled();
+      expect(adminExpiry.disableLapsedTrials).toHaveBeenCalled();
+    });
+
+    it('does not let a failed refresh block the dashboard', async () => {
+      const { service, prisma, adminExpiry } = buildService();
+      adminExpiry.expireLapsedAdmins.mockRejectedValue(new Error('db down'));
+      prisma.admin.count.mockResolvedValue(0);
+
+      await expect(service.getDashboard()).resolves.toMatchObject({ totalAdmins: 0 });
     });
   });
 });

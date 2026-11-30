@@ -9,10 +9,16 @@ const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * Daily sweep that keeps Admin.status consistent with time-based rules that
  * nothing else enforces proactively:
  *  - ACTIVE admins whose subscriptionEnd has passed move to EXPIRED.
+ *  - EXPIRED admins whose subscriptionEnd was since moved into the future
+ *    (a superadmin extended/renewed it) move back to ACTIVE. Only EXPIRED
+ *    is auto-reversed this way — SUSPENDED is a deliberate superadmin
+ *    action and is never touched here.
  *  - TRIAL admins (created with no subscription dates) get suspended once
  *    config.trial.days has elapsed since signup.
- * AuthService.loginAdmin re-checks both at login time too, so a lapsed
- * account is never usable for up to 24h just because this sweep hasn't run.
+ * AuthService.loginAdmin re-checks the first two at login time too, so a
+ * lapsed or renewed account is never stale for up to 24h just because this
+ * sweep hasn't run; AdminManagementService.refreshLapsedStatuses does the
+ * same before every list/dashboard/get read.
  */
 @Injectable()
 export class AdminExpiryService implements OnModuleInit {
@@ -33,6 +39,11 @@ export class AdminExpiryService implements OnModuleInit {
       this.logger.error('expireLapsedAdmins failed', err as Error);
     }
     try {
+      await this.reactivateRenewedAdmins();
+    } catch (err) {
+      this.logger.error('reactivateRenewedAdmins failed', err as Error);
+    }
+    try {
       await this.disableLapsedTrials();
     } catch (err) {
       this.logger.error('disableLapsedTrials failed', err as Error);
@@ -46,6 +57,17 @@ export class AdminExpiryService implements OnModuleInit {
     });
     if (result.count > 0) {
       this.logger.log(`moved ${result.count} lapsed admin(s) to EXPIRED`);
+    }
+    return result.count;
+  }
+
+  async reactivateRenewedAdmins(): Promise<number> {
+    const result = await this.prisma.admin.updateMany({
+      where: { status: 'EXPIRED', subscriptionEnd: { gte: new Date() } },
+      data: { status: 'ACTIVE' },
+    });
+    if (result.count > 0) {
+      this.logger.log(`moved ${result.count} renewed admin(s) back to ACTIVE`);
     }
     return result.count;
   }

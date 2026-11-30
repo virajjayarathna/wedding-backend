@@ -48,4 +48,24 @@ export const config = {
     // many days since createdAt, AdminExpiryService suspends them.
     days: parseInt(process.env.TRIAL_PERIOD_DAYS || '7', 10),
   },
+
+  // Where the admin panel's login page lives — linked from the welcome
+  // email. Separate from CORS_ORIGINS because this one must be a single,
+  // human-facing URL rather than a list of allowed API origins.
+  adminPanelLoginUrl: process.env.ADMIN_PANEL_LOGIN_URL || 'http://localhost:3002/login',
+
+  email: {
+    // Off by default: nothing sends mail until this is explicitly set to
+    // "true" and SMTP credentials are filled in — see AdminManagementService
+    // and src/email/email.service.ts.
+    enabled: process.env.EMAIL_ENABLED === 'true',
+    from: process.env.EMAIL_FROM || 'Wedding Admin <onboarding@resend.dev>',
+    smtp: {
+      host: process.env.SMTP_HOST || '',
+      port: parseInt(process.env.SMTP_PORT || '587', 10),
+      secure: process.env.SMTP_SECURE === 'true',
+      user: process.env.SMTP_USER || '',
+      password: process.env.SMTP_PASSWORD || '',
+    },
+  },
 };

@@ -5,5 +5,6 @@ import { AdminExpiryService } from './admin-expiry.service';
 @Module({
   imports: [ScheduleModule.forRoot()],
   providers: [AdminExpiryService],
+  exports: [AdminExpiryService],
 })
 export class JobsModule {}

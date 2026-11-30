@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../common/prisma.service';
 import { ConflictError } from '../common/errors';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { SubscriptionDto } from './dto/subscription.dto';
+import { AdminExpiryService } from '../jobs/admin-expiry.service';
+import { EmailService } from '../email/email.service';
 
 export interface ListAdminsQuery {
   page: number;
@@ -15,9 +17,33 @@ export interface ListAdminsQuery {
 
 @Injectable()
 export class AdminManagementService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(AdminManagementService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminExpiryService: AdminExpiryService,
+    private readonly emailService: EmailService,
+  ) {}
+
+  /**
+   * The daily AdminExpiryService sweep keeps status accurate within 24h,
+   * but the superadmin panel should never show a stale ACTIVE/TRIAL for an
+   * admin that has clearly lapsed — so every read path re-runs the same
+   * checks first. Failures here are logged and swallowed: a transient DB
+   * hiccup on this housekeeping step shouldn't block the panel from loading.
+   */
+  private async refreshLapsedStatuses(): Promise<void> {
+    try {
+      await this.adminExpiryService.expireLapsedAdmins();
+      await this.adminExpiryService.reactivateRenewedAdmins();
+      await this.adminExpiryService.disableLapsedTrials();
+    } catch (err) {
+      this.logger.error('refreshLapsedStatuses failed', err as Error);
+    }
+  }
 
   async getDashboard() {
+    await this.refreshLapsedStatuses();
     const [totalAdmins, activeAdmins, totalGuests] = await Promise.all([
       this.prisma.admin.count(),
       this.prisma.admin.count({ where: { status: 'ACTIVE' } }),
@@ -30,6 +56,7 @@ export class AdminManagementService {
   }
 
   async listAdmins({ page, limit, status, search }: ListAdminsQuery) {
+    await this.refreshLapsedStatuses();
     const where = {
       ...(status && { status: status as any }),
       ...(search && {
@@ -72,7 +99,7 @@ export class AdminManagementService {
     const passwordHash = await bcrypt.hash(body.temporaryPassword, 12);
     const hasSubscriptionDates = Boolean(body.subscriptionStart && body.subscriptionEnd);
 
-    return this.prisma.admin.create({
+    const admin = await this.prisma.admin.create({
       data: {
         email: body.email,
         displayName: body.displayName,
@@ -85,11 +112,28 @@ export class AdminManagementService {
         subscriptionStart: body.subscriptionStart ? new Date(body.subscriptionStart) : null,
         subscriptionEnd: body.subscriptionEnd ? new Date(body.subscriptionEnd) : null,
       },
-      select: { id: true, email: true, displayName: true, status: true, ceremonyType: true, subscriptionEnd: true, createdAt: true },
+      select: { id: true, email: true, displayName: true, phone: true, status: true, ceremonyType: true, subscriptionEnd: true, createdAt: true },
     });
+
+    // Best-effort: a down mail provider shouldn't fail account creation —
+    // the superadmin can still hand over the password manually.
+    this.emailService
+      .sendAdminWelcomeEmail({
+        email: admin.email,
+        displayName: admin.displayName,
+        temporaryPassword: body.temporaryPassword,
+        phone: admin.phone,
+        ceremonyType: admin.ceremonyType,
+        status: admin.status,
+        subscriptionEnd: admin.subscriptionEnd,
+      })
+      .catch((err) => this.logger.error(`welcome email failed for ${admin.email}`, err as Error));
+
+    return admin;
   }
 
   async getAdmin(id: string) {
+    await this.refreshLapsedStatuses();
     return this.prisma.admin.findUniqueOrThrow({
       where: { id },
       include: {

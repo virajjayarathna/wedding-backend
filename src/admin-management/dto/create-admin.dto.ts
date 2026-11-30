@@ -2,8 +2,9 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { normalizeEmail, isSimpleEmail } from '../../common/email.util';
 import { validatePhoneE164 } from '../../common/phone.util';
+import { withSubscriptionRangeCheck } from '../../common/date-range.util';
 
-export const createAdminSchema = z.object({
+const baseCreateAdminSchema = z.object({
   email: z
     .string()
     .trim()
@@ -26,5 +27,7 @@ export const createAdminSchema = z.object({
   subscriptionStart: z.string().datetime({ offset: true }).optional(),
   subscriptionEnd: z.string().datetime({ offset: true }).optional(),
 });
+
+export const createAdminSchema = withSubscriptionRangeCheck(baseCreateAdminSchema);
 
 export class CreateAdminDto extends createZodDto(createAdminSchema) {}
