@@ -51,9 +51,11 @@ export class AdminExpiryService implements OnModuleInit {
   }
 
   async expireLapsedAdmins(): Promise<number> {
+    // tokenVersion++ so an admin whose subscription lapses mid-session is
+    // logged out on their next request, same as a manual superadmin action.
     const result = await this.prisma.admin.updateMany({
       where: { status: 'ACTIVE', subscriptionEnd: { lt: new Date() } },
-      data: { status: 'EXPIRED' },
+      data: { status: 'EXPIRED', tokenVersion: { increment: 1 } },
     });
     if (result.count > 0) {
       this.logger.log(`moved ${result.count} lapsed admin(s) to EXPIRED`);
@@ -76,7 +78,7 @@ export class AdminExpiryService implements OnModuleInit {
     const cutoff = new Date(Date.now() - config.trial.days * 24 * 60 * 60 * 1000);
     const result = await this.prisma.admin.updateMany({
       where: { status: 'TRIAL', createdAt: { lt: cutoff } },
-      data: { status: 'SUSPENDED' },
+      data: { status: 'SUSPENDED', tokenVersion: { increment: 1 } },
     });
     if (result.count > 0) {
       this.logger.log(`suspended ${result.count} trial admin(s) past the ${config.trial.days}-day limit`);

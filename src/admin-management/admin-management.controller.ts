@@ -74,4 +74,10 @@ export class AdminManagementController {
     await this.adminManagementService.resetAdminPassword(id, body.newPassword);
     return { success: true, message: 'Password reset successfully' };
   }
+
+  @Post('admins/:id/force-logout')
+  async forceLogoutAdmin(@Param('id') id: string) {
+    await this.adminManagementService.forceLogout(id);
+    return { success: true, message: 'Admin has been logged out of all sessions' };
+  }
 }

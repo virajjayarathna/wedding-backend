@@ -122,7 +122,25 @@ describe('AdminManagementService', () => {
       await service.resetAdminPassword('a1', 'newlongpassword');
       expect(prisma.admin.update).toHaveBeenCalledWith({
         where: { id: 'a1' },
-        data: { passwordHash: 'hashed', passwordSetAt: expect.any(Date), isTemporaryPassword: true },
+        data: {
+          passwordHash: 'hashed',
+          passwordSetAt: expect.any(Date),
+          isTemporaryPassword: true,
+          mustChangePassword: true,
+          tokenVersion: { increment: 1 },
+        },
+      });
+    });
+  });
+
+  describe('forceLogout', () => {
+    it('bumps tokenVersion without touching status', async () => {
+      const { service, prisma } = buildService();
+      prisma.admin.findUniqueOrThrow = jest.fn().mockResolvedValue({ id: 'a1' });
+      await service.forceLogout('a1');
+      expect(prisma.admin.update).toHaveBeenCalledWith({
+        where: { id: 'a1' },
+        data: { tokenVersion: { increment: 1 } },
       });
     });
   });
@@ -130,10 +148,30 @@ describe('AdminManagementService', () => {
   describe('updateSubscription', () => {
     it('only writes the fields that were actually provided', async () => {
       const { service, prisma } = buildService();
+      await service.updateSubscription('a1', {} as any);
+      expect(prisma.admin.update).toHaveBeenCalledWith(expect.objectContaining({ data: {} }));
+    });
+
+    it('bumps tokenVersion when status moves to SUSPENDED, logging the admin out', async () => {
+      const { service, prisma } = buildService();
       await service.updateSubscription('a1', { status: 'SUSPENDED' } as any);
       expect(prisma.admin.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: 'SUSPENDED' } }),
+        expect.objectContaining({ data: { status: 'SUSPENDED', tokenVersion: { increment: 1 } } }),
       );
+    });
+
+    it('bumps tokenVersion when status moves to EXPIRED', async () => {
+      const { service, prisma } = buildService();
+      await service.updateSubscription('a1', { status: 'EXPIRED' } as any);
+      expect(prisma.admin.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'EXPIRED', tokenVersion: { increment: 1 } } }),
+      );
+    });
+
+    it('does not bump tokenVersion when status moves to ACTIVE', async () => {
+      const { service, prisma } = buildService();
+      await service.updateSubscription('a1', { status: 'ACTIVE' } as any);
+      expect(prisma.admin.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'ACTIVE' } }));
     });
   });
 

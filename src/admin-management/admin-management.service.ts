@@ -167,6 +167,10 @@ export class AdminManagementService {
   }
 
   async updateSubscription(id: string, body: SubscriptionDto) {
+    // Suspending/expiring an admin should log them out immediately rather
+    // than leave their existing JWT valid for up to its remaining 7 days —
+    // bump tokenVersion so JwtAuthGuard rejects it on their very next request.
+    const revokesSessions = body.status === 'SUSPENDED' || body.status === 'EXPIRED';
     return this.prisma.admin.update({
       where: { id },
       data: {
@@ -177,6 +181,7 @@ export class AdminManagementService {
         ...(body.subscriptionEnd !== undefined && {
           subscriptionEnd: body.subscriptionEnd ? new Date(body.subscriptionEnd) : null,
         }),
+        ...(revokesSessions && { tokenVersion: { increment: 1 } }),
       },
       select: { id: true, email: true, status: true, subscriptionStart: true, subscriptionEnd: true },
     });
@@ -185,10 +190,24 @@ export class AdminManagementService {
   async resetAdminPassword(id: string, newPassword: string) {
     const passwordHash = await bcrypt.hash(newPassword, 12);
     // A reset password is temporary again, subject to the same expiry
-    // window as a brand-new account — see AuthService.loginAdmin.
+    // window as a brand-new account — see AuthService.loginAdmin. Also bump
+    // tokenVersion: a password reset should kill any session issued under
+    // the old password, not just block future logins with it.
     await this.prisma.admin.update({
       where: { id },
-      data: { passwordHash, passwordSetAt: new Date(), isTemporaryPassword: true, mustChangePassword: true },
+      data: {
+        passwordHash,
+        passwordSetAt: new Date(),
+        isTemporaryPassword: true,
+        mustChangePassword: true,
+        tokenVersion: { increment: 1 },
+      },
     });
+  }
+
+  /** Immediately invalidates every session this admin is currently logged into, without changing status. */
+  async forceLogout(id: string) {
+    await this.prisma.admin.findUniqueOrThrow({ where: { id } });
+    await this.prisma.admin.update({ where: { id }, data: { tokenVersion: { increment: 1 } } });
   }
 }

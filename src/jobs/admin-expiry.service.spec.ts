@@ -8,7 +8,7 @@ describe('AdminExpiryService', () => {
     expect(count).toBe(3);
     expect(prisma.admin.updateMany).toHaveBeenCalledWith({
       where: { status: 'ACTIVE', subscriptionEnd: { lt: expect.any(Date) } },
-      data: { status: 'EXPIRED' },
+      data: { status: 'EXPIRED', tokenVersion: { increment: 1 } },
     });
   });
 
@@ -30,7 +30,7 @@ describe('AdminExpiryService', () => {
     expect(count).toBe(2);
     expect(prisma.admin.updateMany).toHaveBeenCalledWith({
       where: { status: 'TRIAL', createdAt: { lt: expect.any(Date) } },
-      data: { status: 'SUSPENDED' },
+      data: { status: 'SUSPENDED', tokenVersion: { increment: 1 } },
     });
   });
 

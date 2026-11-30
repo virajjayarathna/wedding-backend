@@ -14,8 +14,8 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  private signToken(id: string, email: string, role: UserRole): string {
-    return this.jwtService.sign({ id, email, role });
+  private signToken(id: string, email: string, role: UserRole, tokenVersion?: number): string {
+    return this.jwtService.sign({ id, email, role, ...(tokenVersion !== undefined && { tokenVersion }) });
   }
 
   async loginSuperAdmin(email: string, password: string) {
@@ -65,7 +65,7 @@ export class AuthService {
       await this.prisma.admin.update({ where: { id: admin.id }, data: { isTemporaryPassword: false } });
     }
 
-    const token = this.signToken(admin.id, admin.email, 'ADMIN');
+    const token = this.signToken(admin.id, admin.email, 'ADMIN', admin.tokenVersion);
     return {
       token,
       user: {

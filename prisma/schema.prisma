@@ -39,6 +39,11 @@ model Admin {
   // window). This stays true — prompting the dashboard reminder — until the
   // admin actually sets their own password via AuthService.changeAdminPassword.
   mustChangePassword  Boolean       @default(true)
+  // Bumped whenever a superadmin suspends/expires this admin, resets their
+  // password, or hits "force logout" — every JWT carries the version it was
+  // issued with, and JwtAuthGuard rejects a request whose token version no
+  // longer matches this column, killing all of that admin's sessions at once.
+  tokenVersion      Int             @default(0)
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   wedding           WeddingDetails?
