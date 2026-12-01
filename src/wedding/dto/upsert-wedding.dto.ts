@@ -44,7 +44,17 @@ const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as cons
 export const upsertWeddingSchema = z.object({
   brideName: z.string().min(1),
   groomName: z.string().min(1),
-  weddingDate: z.string().datetime({ offset: true }),
+  weddingDate: z
+    .string()
+    .datetime({ offset: true })
+    .refine((value) => {
+      const time = Date.parse(value);
+      // The editor sends midnight in the admin's own time zone. Today's local
+      // midnight is always less than 24h ago, yesterday's always more, so
+      // this cutoff means "today or later" in every time zone without
+      // knowing which one the admin is in.
+      return Number.isNaN(time) || time > Date.now() - 24 * 60 * 60 * 1000;
+    }, "Wedding date can't be in the past. Please choose today or a later date."),
   weddingSlug: z
     .string()
     .min(2)
