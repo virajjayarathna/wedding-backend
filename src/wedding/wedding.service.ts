@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import sharp from 'sharp';
 import { PrismaService } from '../common/prisma.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../common/errors';
 import { createPreviewToken } from '../common/preview-token.util';
@@ -32,6 +33,28 @@ const SINGLE_IMAGE_FIELDS: Record<string, string> = {
   logo: 'pdfLogoUrl',
   share: 'sharePreviewUrl',
 };
+
+/** Target crop size per purpose — matches the dimension hints shown in the Media tab. */
+const RESIZE_TARGETS: Partial<Record<string, { width: number; height: number }>> = {
+  cover: { width: 2400, height: 1350 }, // 16:9
+  hero: { width: 2000, height: 1330 }, // 3:2
+};
+const RESIZE_MAX_BYTES = 800 * 1024;
+
+/**
+ * Server-side centre-crop + re-encode for cover/hero uploads, so the stored
+ * file is a consistent size regardless of what the admin picked — mirrors
+ * the client-side canvas crop already done for the share-preview image, but
+ * enforced here too since the upload API can be hit directly.
+ */
+async function resizeToTarget(buffer: Buffer, target: { width: number; height: number }): Promise<Buffer> {
+  const base = sharp(buffer).rotate().resize(target.width, target.height, { fit: 'cover', position: 'centre' });
+  for (let quality = 85; quality >= 50; quality -= 10) {
+    const out = await base.clone().jpeg({ quality }).toBuffer();
+    if (out.length <= RESIZE_MAX_BYTES || quality === 50) return out;
+  }
+  return base.clone().jpeg({ quality: 50 }).toBuffer();
+}
 
 @Injectable()
 export class WeddingService {
@@ -109,11 +132,23 @@ export class WeddingService {
       throw new BadRequestError('Invalid file type. Allowed: JPEG, PNG, WebP, MP3, OGG');
     }
 
+    const resizeTarget = RESIZE_TARGETS[purpose];
+    let uploadBuffer = buffer;
+    let uploadMimeType = mimeType as AllowedMimeType;
+    if (resizeTarget && mimeType.startsWith('image/')) {
+      try {
+        uploadBuffer = await resizeToTarget(buffer, resizeTarget);
+        uploadMimeType = 'image/jpeg';
+      } catch {
+        throw new BadRequestError("That file couldn't be read as an image.");
+      }
+    }
+
     const { publicUrl } = await this.storage.uploadFile(
       adminId,
       purpose as UploadPurpose,
-      mimeType as AllowedMimeType,
-      buffer,
+      uploadMimeType,
+      uploadBuffer,
     );
 
     const singleImageField = SINGLE_IMAGE_FIELDS[purpose];
@@ -161,13 +196,20 @@ export class WeddingService {
   }
 
   async deleteGalleryPhoto(adminId: string, rawKey: string) {
-    const wedding = await this.prisma.weddingDetails.findUnique({ where: { adminId } });
+    const wedding = await this.prisma.weddingDetails.findUnique({ where: { adminId }, select: { galleryUrls: true } });
     if (!wedding) throw new NotFoundError('Wedding not found');
 
-    const updatedGallery = wedding.galleryUrls.filter((url) => !url.includes(rawKey));
+    // Only ever delete a file that is in *this* admin's gallery, matched by
+    // exact key. The key comes from the client, so trusting it would let one
+    // admin delete another couple's media, and a substring match would let
+    // a short key wipe several entries at once.
+    const key = rawKey.startsWith('http') ? (this.storage.extractKeyFromUrl(rawKey) ?? rawKey) : rawKey;
+    const updatedGallery = wedding.galleryUrls.filter((url) => this.storage.extractKeyFromUrl(url) !== key);
+    if (updatedGallery.length === wedding.galleryUrls.length) {
+      throw new NotFoundError('That photo is not in your gallery.');
+    }
     await this.prisma.weddingDetails.update({ where: { adminId }, data: { galleryUrls: updatedGallery } });
 
-    const key = rawKey.startsWith('http') ? (this.storage.extractKeyFromUrl(rawKey) ?? rawKey) : rawKey;
     try {
       await this.storage.deleteObject(key);
     } catch (err) {

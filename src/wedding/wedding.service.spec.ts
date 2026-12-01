@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { WeddingService } from './wedding.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../common/errors';
 
@@ -12,6 +13,11 @@ function prismaStub() {
     },
     admin: { findUnique: jest.fn() },
   } as any;
+}
+
+/** A real (tiny) image — cover/hero uploads now go through sharp, so fake bytes are rejected. */
+function pngBuffer(width = 40, height = 30): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: '#c9a227' } }).png().toBuffer();
 }
 
 function storageStub() {
@@ -56,13 +62,49 @@ describe('WeddingService', () => {
       const storage = storageStub();
       const service = new WeddingService(prisma, storage);
 
-      const result = await service.uploadPhoto('admin_1', 'cover', 'image/jpeg', Buffer.from('x'));
+      const result = await service.uploadPhoto('admin_1', 'cover', 'image/png', await pngBuffer());
 
       expect(result.publicUrl).toBe('http://proxy/v1/media/new.jpg');
       expect(prisma.weddingDetails.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: { coverPhotoUrl: 'http://proxy/v1/media/new.jpg' } }),
       );
       expect(storage.deleteObject).toHaveBeenCalledWith('some/key.jpg');
+    });
+
+    it.each([
+      ['cover', 2400, 1350],
+      ['hero', 2000, 1330],
+    ])('crops and resizes a %s upload to %ix%i JPEG', async (purpose, width, height) => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue({});
+      const storage = storageStub();
+      const service = new WeddingService(prisma, storage);
+
+      await service.uploadPhoto('admin_1', purpose, 'image/png', await pngBuffer(500, 500));
+
+      const [, , mimeType, stored] = storage.uploadFile.mock.calls[0];
+      expect(mimeType).toBe('image/jpeg');
+      const meta = await sharp(stored).metadata();
+      expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', width, height]);
+    });
+
+    it('stores gallery photos as uploaded (no resize)', async () => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue({ galleryUrls: [] });
+      const storage = storageStub();
+      const service = new WeddingService(prisma, storage);
+      const original = await pngBuffer();
+
+      await service.uploadPhoto('admin_1', 'gallery', 'image/png', original);
+
+      expect(storage.uploadFile).toHaveBeenCalledWith('admin_1', 'gallery', 'image/png', original);
+    });
+
+    it('rejects a cover that is not really an image, with a clear message', async () => {
+      const service = new WeddingService(prismaStub(), storageStub());
+      await expect(service.uploadPhoto('admin_1', 'cover', 'image/jpeg', Buffer.from('x'))).rejects.toThrow(
+        "That file couldn't be read as an image.",
+      );
     });
   });
 
@@ -72,6 +114,51 @@ describe('WeddingService', () => {
       prisma.weddingDetails.findUnique.mockResolvedValue(null);
       const service = new WeddingService(prisma, storageStub());
       await expect(service.togglePublish('admin_1')).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('deleteGalleryPhoto', () => {
+    const mine = 'http://proxy/v1/media/assets/weddings/admin_1/gallery/1-a.jpg';
+    const alsoMine = 'http://proxy/v1/media/assets/weddings/admin_1/gallery/2-b.jpg';
+
+    function setup() {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue({ galleryUrls: [mine, alsoMine] });
+      const storage = storageStub();
+      storage.extractKeyFromUrl.mockImplementation((url: string) => url.replace('http://proxy/v1/media/', ''));
+      return { prisma, storage, service: new WeddingService(prisma, storage) };
+    }
+
+    it('removes exactly that photo and deletes its file', async () => {
+      const { prisma, storage, service } = setup();
+      await service.deleteGalleryPhoto('admin_1', 'assets/weddings/admin_1/gallery/1-a.jpg');
+      expect(prisma.weddingDetails.update).toHaveBeenCalledWith({
+        where: { adminId: 'admin_1' },
+        data: { galleryUrls: [alsoMine] },
+      });
+      expect(storage.deleteObject).toHaveBeenCalledWith('assets/weddings/admin_1/gallery/1-a.jpg');
+    });
+
+    it('accepts the full photo URL as well as the key', async () => {
+      const { storage, service } = setup();
+      await service.deleteGalleryPhoto('admin_1', alsoMine);
+      expect(storage.deleteObject).toHaveBeenCalledWith('assets/weddings/admin_1/gallery/2-b.jpg');
+    });
+
+    it("refuses to delete a file that is not in this admin's gallery", async () => {
+      const { prisma, storage, service } = setup();
+      await expect(
+        service.deleteGalleryPhoto('admin_1', 'assets/weddings/someone_else/gallery/9-z.jpg'),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(storage.deleteObject).not.toHaveBeenCalled();
+      expect(prisma.weddingDetails.update).not.toHaveBeenCalled();
+    });
+
+    it('does not treat a partial key as a match', async () => {
+      const { prisma, storage, service } = setup();
+      await expect(service.deleteGalleryPhoto('admin_1', 'gallery')).rejects.toBeInstanceOf(NotFoundError);
+      expect(storage.deleteObject).not.toHaveBeenCalled();
+      expect(prisma.weddingDetails.update).not.toHaveBeenCalled();
     });
   });
 });
