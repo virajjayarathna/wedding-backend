@@ -1,5 +1,6 @@
 import { InviteService } from './invite.service';
 import { BadRequestError, NotFoundError } from '../common/errors';
+import { createPreviewToken } from '../common/preview-token.util';
 
 // invite.service.ts transitively imports pdf.service.ts, which imports the
 // real (ESM-only) puppeteer package — jest can't parse that without a mock,
@@ -12,6 +13,19 @@ function prismaStub() {
     weddingDetails: { findUnique: jest.fn() },
     admin: { findUnique: jest.fn() },
   } as any;
+}
+
+function unpublishedWedding() {
+  return {
+    id: 'w1',
+    adminId: 'a1',
+    isPublished: false,
+    brideName: 'bhagya',
+    groomName: 'viraj',
+    weddingDate: new Date('2026-11-21T00:00:00Z'),
+    galleryUrls: [],
+    rsvpContacts: [],
+  };
 }
 
 function storageStub() {
@@ -34,6 +48,37 @@ describe('InviteService', () => {
       const service = new InviteService(prisma, storageStub(), {} as any);
       await expect(service.resolveInvite('tok')).rejects.toBeInstanceOf(NotFoundError);
     });
+
+    it('keeps the slug preview gated on publishing (slugs are guessable)', async () => {
+      const prisma = prismaStub();
+      prisma.guest.findUnique.mockResolvedValue(null);
+      prisma.weddingDetails.findUnique.mockResolvedValue(unpublishedWedding());
+      const service = new InviteService(prisma, storageStub(), {} as any);
+      await expect(service.resolveInvite('mj')).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('serves an unpublished wedding to a signed admin preview token', async () => {
+      const prisma = prismaStub();
+      prisma.guest.findUnique.mockResolvedValue(null);
+      prisma.weddingDetails.findUnique.mockResolvedValue(unpublishedWedding());
+      prisma.admin.findUnique.mockResolvedValue({ status: 'ACTIVE', subscriptionEnd: null, ceremonyType: 'CHRISTIAN' });
+      const service = new InviteService(prisma, storageStub(), {} as any);
+
+      const { token } = createPreviewToken('w1');
+      const data = await service.resolveInvite(token);
+
+      expect(prisma.weddingDetails.findUnique).toHaveBeenCalledWith({ where: { id: 'w1' } });
+      expect(data.guest).toMatchObject({ id: 'preview', firstName: 'Preview' });
+      expect(data.wedding.brideName).toBe('bhagya');
+    });
+
+    it('rejects a preview token for a wedding that no longer exists', async () => {
+      const prisma = prismaStub();
+      prisma.guest.findUnique.mockResolvedValue(null);
+      prisma.weddingDetails.findUnique.mockResolvedValue(null);
+      const service = new InviteService(prisma, storageStub(), {} as any);
+      await expect(service.resolveInvite(createPreviewToken('gone').token)).rejects.toBeInstanceOf(NotFoundError);
+    });
   });
 
   describe('submitRsvp', () => {
@@ -45,6 +90,16 @@ describe('InviteService', () => {
       await expect(service.submitRsvp('slug-as-token', { rsvpStatus: 'ATTENDING' } as any)).rejects.toBeInstanceOf(
         BadRequestError,
       );
+    });
+
+    it('rejects a signed admin preview token with BadRequestError', async () => {
+      const prisma = prismaStub();
+      prisma.guest.findUnique.mockResolvedValue(null);
+      prisma.weddingDetails.findUnique.mockResolvedValue(null);
+      const service = new InviteService(prisma, storageStub(), {} as any);
+      await expect(
+        service.submitRsvp(createPreviewToken('w1').token, { rsvpStatus: 'ATTENDING' } as any),
+      ).rejects.toBeInstanceOf(BadRequestError);
     });
 
     it('rejects attendingCount above the guest maxAttendants', async () => {

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../common/errors';
 import {
+import { createPreviewToken } from '../common/preview-token.util';
   AllowedMimeType,
   MEDIA_STORAGE_ADAPTER,
   MediaStorageAdapter,
@@ -194,3 +195,14 @@ export class WeddingService {
     await this.prisma.weddingDetails.updateMany({ where: { adminId }, data: { musicUrl: null, musicType: null } });
   }
 }
+  /**
+   * Short-lived token for the admin's own "Preview" link. Works on the guest
+   * invite site whether or not the wedding is published — unlike the slug,
+   * which is guessable and so only resolves once published.
+   */
+  async createPreviewToken(adminId: string) {
+    const wedding = await this.prisma.weddingDetails.findUnique({ where: { adminId }, select: { id: true } });
+    if (!wedding) throw new NotFoundError('Wedding not found');
+    return createPreviewToken(wedding.id);
+  }
+

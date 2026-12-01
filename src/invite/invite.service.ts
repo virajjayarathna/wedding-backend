@@ -5,6 +5,7 @@ import { MEDIA_STORAGE_ADAPTER, MediaStorageAdapter } from '../storage/media-sto
 import { PdfService } from '../pdf/pdf.service';
 import { resolvePdfTheme } from '../pdf/theme.util';
 import { assertInviteAccessible } from './invite-access.util';
+import { verifyPreviewToken } from '../common/preview-token.util';
 import { RsvpDto } from './dto/rsvp.dto';
 
 export interface ResolvedRsvpContact {
@@ -42,47 +43,53 @@ export class InviteService {
     return match ? { id: match.id, name: match.name, phone: match.phone } : null;
   }
 
+  /**
+   * Resolves an invite token to a guest. Three kinds of token are accepted:
+   *  - a real guest token;
+   *  - an admin preview token (see preview-token.util) — signed and
+   *    short-lived, so it may show a wedding that isn't published yet;
+   *  - the wedding slug — public and guessable, so it still needs the
+   *    wedding to be published.
+   * Both preview kinds get a synthetic "Preview Guest" that can't RSVP.
+   */
   private async resolveGuestByToken(token: string) {
-    let guest = await this.prisma.guest.findUnique({ where: { token }, include: { wedding: true } });
+    const guest = await this.prisma.guest.findUnique({ where: { token }, include: { wedding: true } });
+    if (guest) return { guest, requirePublished: true };
 
-    if (!guest) {
-      const weddingBySlug = await this.prisma.weddingDetails.findUnique({ where: { weddingSlug: token } });
-      if (weddingBySlug) {
-        guest = {
-          id: 'preview',
-          weddingId: weddingBySlug.id,
-          title: 'MR',
-          firstName: 'Preview',
-          lastName: 'Guest',
-          phone: null,
-          isFamily: false,
-          maxAttendants: 2,
-          token,
-          sent: false,
-          rsvpStatus: 'PENDING',
-          attendingCount: null,
-          dietaryNotes: null,
-          notes: null,
-          rsvpSubmittedAt: null,
-          rsvpUpdatedBy: null,
-          firstRsvpContactId: null,
-          secondRsvpContactId: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          wedding: weddingBySlug,
-        } as any;
-      }
-    }
+    const previewWeddingId = verifyPreviewToken(token);
+    const wedding = previewWeddingId
+      ? await this.prisma.weddingDetails.findUnique({ where: { id: previewWeddingId } })
+      : await this.prisma.weddingDetails.findUnique({ where: { weddingSlug: token } });
+    if (!wedding) return null;
 
-    return guest;
+    return {
+      guest: {
+        id: 'preview',
+        weddingId: wedding.id,
+        title: 'MR' as const,
+        firstName: 'Preview',
+        lastName: 'Guest',
+        isFamily: false,
+        maxAttendants: 2,
+        rsvpStatus: 'PENDING' as const,
+        attendingCount: null,
+        dietaryNotes: null,
+        rsvpSubmittedAt: null,
+        firstRsvpContactId: null,
+        secondRsvpContactId: null,
+        wedding,
+      },
+      requirePublished: !previewWeddingId,
+    };
   }
 
   async resolveInvite(token: string) {
-    const guest = await this.resolveGuestByToken(token);
-    if (!guest) throw new NotFoundError('This invitation link is invalid or has expired.');
+    const resolved = await this.resolveGuestByToken(token);
+    if (!resolved) throw new NotFoundError('This invitation link is invalid or has expired.');
 
+    const { guest } = resolved;
     const weddingDetails = guest.wedding;
-    if (!weddingDetails.isPublished) {
+    if (resolved.requirePublished && !weddingDetails.isPublished) {
       throw new NotFoundError('This invitation is not yet available.');
     }
 
@@ -156,7 +163,9 @@ export class InviteService {
     const guest = await this.prisma.guest.findUnique({ where: { token }, include: { wedding: { select: { isPublished: true } } } });
 
     if (!guest) {
-      const isPreview = await this.prisma.weddingDetails.findUnique({ where: { weddingSlug: token } });
+      const isPreview =
+        verifyPreviewToken(token) !== null ||
+        (await this.prisma.weddingDetails.findUnique({ where: { weddingSlug: token } })) !== null;
       if (isPreview) {
         throw new BadRequestError('This is a preview link. RSVPs cannot be submitted here.');
       }
@@ -184,11 +193,16 @@ export class InviteService {
   }
 
   async generateInvitePdf(token: string): Promise<{ buffer: Buffer; filename: string }> {
-    const guest = await this.prisma.guest.findUnique({ where: { token }, include: { wedding: true } });
-    if (!guest) throw new NotFoundError('Invalid invitation token.');
+    // Same resolution as the invite page, so the admin's preview can also
+    // download a sample card (addressed to "Preview Guest").
+    const resolved = await this.resolveGuestByToken(token);
+    if (!resolved) throw new NotFoundError('Invalid invitation token.');
 
+    const { guest } = resolved;
     const weddingDetails = guest.wedding;
-    if (!weddingDetails.isPublished) throw new NotFoundError('This invitation is not yet available.');
+    if (resolved.requirePublished && !weddingDetails.isPublished) {
+      throw new NotFoundError('This invitation is not yet available.');
+    }
 
     const admin = await this.prisma.admin.findUnique({
       where: { id: weddingDetails.adminId },

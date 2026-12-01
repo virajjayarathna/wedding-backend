@@ -72,6 +72,12 @@ export class WeddingController {
     return { success: true, message: 'Photo removed from gallery' };
   }
 
+  @Get('preview-token')
+  async getPreviewToken(@CurrentUser() user: JwtPayload) {
+    const data = await this.weddingService.createPreviewToken(user.id);
+    return { success: true, data };
+  }
+
   @Patch('publish')
   async togglePublish(@CurrentUser() user: JwtPayload) {
     const data = await this.weddingService.togglePublish(user.id);
