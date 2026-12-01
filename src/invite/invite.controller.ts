@@ -12,6 +12,11 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 export class InviteController {
   constructor(private readonly inviteService: InviteService) {}
 
+  // 60 per 15 min per guest IP. Tokens are 192-bit now, but guests created
+  // before P0-3 still hold enumerable cuid tokens, so a tight per-IP cap is
+  // what keeps those from being guessed. Keyed on the real guest IP via
+  // ClientIpThrottlerGuard, since the invite site calls this server-side.
+  @Throttle({ default: { limit: 60, ttl: FIFTEEN_MINUTES_MS } })
   @Get(':token')
   async resolveInvite(@Param('token') token: string) {
     const data = await this.inviteService.resolveInvite(token);

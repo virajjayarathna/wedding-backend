@@ -36,6 +36,10 @@ export const config = {
 
   guestInviteBaseUrl: process.env.GUEST_INVITE_BASE_URL || 'http://localhost:3001',
 
+  // Shared secret the guest invite site (Next.js server) sends so the
+  // throttler can key on the guest IP it forwards. Empty = feature off.
+  internalApiKey: process.env.INTERNAL_API_KEY || '',
+
   tempPassword: {
     // Minutes a freshly created/reset admin password stays valid for. After
     // this window the admin must ask the superadmin to reset it again —

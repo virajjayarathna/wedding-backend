@@ -11,6 +11,33 @@ import { z } from 'zod';
  */
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a 6-digit hex colour, e.g. #C9A227');
 
+/**
+ * URLs that the guest invite page renders as a link or media source. An
+ * unvalidated string here becomes a stored XSS on every guest's phone the
+ * moment it is a `javascript:` URL in an <a href>. Empty string (what the
+ * admin form sends for a cleared field) is normalised to null.
+ */
+const emptyToNull = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? null : value);
+const urlWithProtocols = (protocols: readonly string[], message: string) =>
+  z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .trim()
+      .max(2048)
+      .refine((value) => {
+        try {
+          return protocols.includes(new URL(value).protocol);
+        } catch {
+          return false;
+        }
+      }, message)
+      .nullable()
+      .optional(),
+  );
+const httpsUrl = urlWithProtocols(['https:'], 'Must be an https:// link');
+const httpUrl = urlWithProtocols(['https:', 'http:'], 'Must be an http(s):// link');
+
 const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
 
@@ -29,10 +56,10 @@ export const upsertWeddingSchema = z.object({
   galleryUrls: z.array(z.string()).optional(),
   venueName: z.string().optional(),
   venueAddress: z.string().optional(),
-  venueMapsUrl: z.string().optional().nullable(),
+  venueMapsUrl: httpsUrl,
   brideFatherName: z.string().optional().nullable(),
   groomFatherName: z.string().optional().nullable(),
-  musicUrl: z.string().optional().nullable(),
+  musicUrl: httpUrl,
   musicType: z.enum(['SPOTIFY', 'UPLOAD']).optional().nullable(),
   // ── Theme ──────────────────────────────────────────────────────────────
   // The client serialises these into a <style> block, so colours are pinned
