@@ -3,10 +3,10 @@ import {
   Controller,
   Delete,
   Get,
-  Param,
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -66,9 +66,12 @@ export class WeddingController {
     return { success: true, data };
   }
 
-  @Delete('gallery/:key')
-  async deleteGalleryPhoto(@CurrentUser() user: JwtPayload, @Param('key') key: string) {
-    await this.weddingService.deleteGalleryPhoto(user.id, decodeURIComponent(key));
+  // Key as a query param (?key=assets/weddings/...): it contains "/", which
+  // a path param can't carry reliably through proxies.
+  @Delete('gallery')
+  async deleteGalleryPhoto(@CurrentUser() user: JwtPayload, @Query('key') key: unknown) {
+    if (typeof key !== 'string' || !key.trim()) throw new BadRequestError('No photo was specified to delete.');
+    await this.weddingService.deleteGalleryPhoto(user.id, key);
     return { success: true, message: 'Photo removed from gallery' };
   }
 

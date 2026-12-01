@@ -100,6 +100,20 @@ describe('WeddingService', () => {
       expect(storage.uploadFile).toHaveBeenCalledWith('admin_1', 'gallery', 'image/png', original);
     });
 
+    it('appends gallery photos atomically, so parallel uploads cannot drop each other', async () => {
+      const prisma = prismaStub();
+      const storage = storageStub();
+      const service = new WeddingService(prisma, storage);
+
+      await service.uploadPhoto('admin_1', 'gallery', 'image/png', await pngBuffer());
+
+      expect(prisma.weddingDetails.findUnique).not.toHaveBeenCalled();
+      expect(prisma.weddingDetails.updateMany).toHaveBeenCalledWith({
+        where: { adminId: 'admin_1' },
+        data: { galleryUrls: { push: 'http://proxy/v1/media/new.jpg' } },
+      });
+    });
+
     it('rejects a cover that is not really an image, with a clear message', async () => {
       const service = new WeddingService(prismaStub(), storageStub());
       await expect(service.uploadPhoto('admin_1', 'cover', 'image/jpeg', Buffer.from('x'))).rejects.toThrow(

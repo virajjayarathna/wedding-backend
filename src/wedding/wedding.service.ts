@@ -173,11 +173,11 @@ export class WeddingService {
 
       if (oldUrl) await this.deleteOldObject(oldUrl);
     } else if (purpose === 'gallery') {
-      const existing = await this.prisma.weddingDetails.findUnique({ where: { adminId }, select: { galleryUrls: true } });
-      const currentUrls = existing?.galleryUrls || [];
+      // Atomic append: a read-then-write of the whole array let parallel
+      // uploads overwrite each other and drop photos.
       await this.prisma.weddingDetails.updateMany({
         where: { adminId },
-        data: { galleryUrls: [...currentUrls, publicUrl] },
+        data: { galleryUrls: { push: publicUrl } },
       });
     }
 
