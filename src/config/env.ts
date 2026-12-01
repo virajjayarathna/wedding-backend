@@ -34,6 +34,13 @@ export const config = {
     mediaProxyBaseUrl: process.env.MEDIA_PROXY_BASE_URL || 'http://localhost:4000',
   },
 
+  // 's3' (default) or 'local' — 'local' stores media on disk instead of S3,
+  // for dev when AWS credentials aren't available. Same /v1/media/ proxy.
+  storageDriver: (process.env.STORAGE_DRIVER || 's3') as 'local' | 's3',
+  localStorage: {
+    dir: process.env.LOCAL_STORAGE_DIR || './uploads',
+  },
+
   guestInviteBaseUrl: process.env.GUEST_INVITE_BASE_URL || 'http://localhost:3001',
 
   // Shared secret the guest invite site (Next.js server) sends so the
