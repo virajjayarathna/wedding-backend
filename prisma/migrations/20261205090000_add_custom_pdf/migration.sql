@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "WeddingDetails" ADD COLUMN IF NOT EXISTS "customPdfUrl" TEXT;
+ALTER TABLE "WeddingDetails" ADD COLUMN IF NOT EXISTS "pdfSource" TEXT NOT NULL DEFAULT 'GENERATED';

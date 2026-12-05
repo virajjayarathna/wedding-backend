@@ -21,6 +21,7 @@ const MIME_TO_EXT: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/mp3': 'mp3',
   'audio/ogg': 'ogg',
+  'application/pdf': 'pdf',
 };
 
 @Injectable()

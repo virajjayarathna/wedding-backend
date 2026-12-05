@@ -192,6 +192,25 @@ export class InviteService {
     });
   }
 
+  private async loadCustomPdf(url: string, brideName: string, groomName: string) {
+    const key = this.storage.extractKeyFromUrl(url);
+    if (!key) throw new NotFoundError('The invitation PDF is not available right now.');
+    try {
+      const { stream } = await this.storage.getObjectStream(key);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      return { buffer: Buffer.concat(chunks), filename: this.pdfFilename(brideName, groomName) };
+    } catch (err) {
+      const name = (err as { name?: string }).name;
+      if (name === 'NoSuchKey' || name === 'NotFound') throw new NotFoundError('The invitation PDF is not available right now.');
+      throw err;
+    }
+  }
+
+  private pdfFilename(brideName: string, groomName: string): string {
+    return `invitation-${brideName}-${groomName}.pdf`.toLowerCase().replace(/[^a-z0-9.-]/g, '-');
+  }
+
   async generateInvitePdf(token: string): Promise<{ buffer: Buffer; filename: string }> {
     // Same resolution as the invite page, so the admin's preview can also
     // download a sample card (addressed to "Preview Guest").
@@ -210,6 +229,12 @@ export class InviteService {
     });
     if (!admin) throw new NotFoundError('This invitation link is no longer active.');
     assertInviteAccessible(admin, weddingDetails.weddingDate);
+
+    // The admin can upload their own finished invitation and choose it over
+    // the generated card. It is the same file for every guest.
+    if (weddingDetails.pdfSource === 'CUSTOM' && weddingDetails.customPdfUrl) {
+      return this.loadCustomPdf(weddingDetails.customPdfUrl, weddingDetails.brideName, weddingDetails.groomName);
+    }
 
     // Resolve the couple's theme the same way the web invitation does, so
     // the downloadable PDF isn't stuck on gold when they've picked another
@@ -248,9 +273,7 @@ export class InviteService {
       { title: guest.title, firstName: guest.firstName, lastName: guest.lastName, isFamily: guest.isFamily },
     );
 
-    const filename = `invitation-${weddingDetails.brideName}-${weddingDetails.groomName}.pdf`
-      .toLowerCase()
-      .replace(/[^a-z0-9.-]/g, '-');
+    const filename = this.pdfFilename(weddingDetails.brideName, weddingDetails.groomName);
 
     return { buffer, filename };
   }

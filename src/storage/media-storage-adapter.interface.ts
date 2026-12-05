@@ -3,14 +3,15 @@ import { Readable } from 'stream';
 export const MEDIA_STORAGE_ADAPTER = Symbol('MEDIA_STORAGE_ADAPTER');
 
 // 'share' = the 1200x630 og:image used for WhatsApp / social link previews.
-export type UploadPurpose = 'cover' | 'hero' | 'gallery' | 'audio' | 'logo' | 'share';
+export type UploadPurpose = 'cover' | 'hero' | 'gallery' | 'audio' | 'logo' | 'share' | 'pdf';
 export type AllowedMimeType =
   | 'image/jpeg'
   | 'image/png'
   | 'image/webp'
   | 'audio/mpeg'
   | 'audio/mp3'
-  | 'audio/ogg';
+  | 'audio/ogg'
+  | 'application/pdf';
 
 export interface ObjectStream {
   stream: Readable;

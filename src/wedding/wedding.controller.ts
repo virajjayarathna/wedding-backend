@@ -87,6 +87,12 @@ export class WeddingController {
     return { success: true, data };
   }
 
+  @Delete('pdf')
+  async deleteCustomPdf(@CurrentUser() user: JwtPayload) {
+    await this.weddingService.deleteCustomPdf(user.id);
+    return { success: true, message: 'Custom invitation PDF removed' };
+  }
+
   @Delete('music')
   async deleteMusic(@CurrentUser() user: JwtPayload) {
     await this.weddingService.deleteMusic(user.id);

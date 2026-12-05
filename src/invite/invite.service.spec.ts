@@ -1,3 +1,4 @@
+import { Readable } from 'stream';
 import { InviteService } from './invite.service';
 import { BadRequestError, NotFoundError } from '../common/errors';
 import { createPreviewToken } from '../common/preview-token.util';
@@ -119,6 +120,41 @@ describe('InviteService', () => {
       expect(prisma.guest.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ attendingCount: null, rsvpUpdatedBy: 'GUEST' }) }),
       );
+    });
+  });
+  describe('generateInvitePdf', () => {
+    function customPdfSetup(pdfSource: string) {
+      const prisma = prismaStub();
+      prisma.guest.findUnique.mockResolvedValue({
+        title: 'MR',
+        firstName: 'A',
+        lastName: 'B',
+        wedding: { ...unpublishedWedding(), isPublished: true, pdfSource, customPdfUrl: 'http://proxy/v1/media/k/x.pdf' },
+      });
+      prisma.admin.findUnique.mockResolvedValue({ status: 'ACTIVE', subscriptionEnd: null, ceremonyType: 'WEDDING' });
+      const storage = {
+        extractKeyFromUrl: jest.fn(() => 'k/x.pdf'),
+        buildPublicUrl: jest.fn(),
+        getObjectStream: jest.fn().mockResolvedValue({ stream: Readable.from([Buffer.from('%PDF-1.4 custom')]) }),
+      } as any;
+      const pdfService = { generateInvitationPdf: jest.fn().mockResolvedValue(Buffer.from('generated')) } as any;
+      return { service: new InviteService(prisma, storage, pdfService), pdfService, storage };
+    }
+
+    it('serves the uploaded PDF without rendering when the source is CUSTOM', async () => {
+      const { service, pdfService } = customPdfSetup('CUSTOM');
+      const { buffer, filename } = await service.generateInvitePdf('tok');
+      expect(buffer.toString()).toBe('%PDF-1.4 custom');
+      expect(filename).toBe('invitation-bhagya-viraj.pdf');
+      expect(pdfService.generateInvitationPdf).not.toHaveBeenCalled();
+    });
+
+    it('renders the generated card when the source is GENERATED, even if a custom PDF exists', async () => {
+      const { service, pdfService, storage } = customPdfSetup('GENERATED');
+      const { buffer } = await service.generateInvitePdf('tok');
+      expect(buffer.toString()).toBe('generated');
+      expect(storage.getObjectStream).not.toHaveBeenCalled();
+      expect(pdfService.generateInvitationPdf).toHaveBeenCalled();
     });
   });
 });

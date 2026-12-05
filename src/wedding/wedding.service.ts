@@ -19,8 +19,9 @@ export const ALLOWED_MIME_TYPES = [
   'audio/mpeg',
   'audio/mp3',
   'audio/ogg',
+  'application/pdf',
 ] as const;
-export const ALLOWED_PURPOSES = ['cover', 'hero', 'gallery', 'audio', 'logo', 'share'] as const;
+export const ALLOWED_PURPOSES = ['cover', 'hero', 'gallery', 'audio', 'logo', 'share', 'pdf'] as const;
 
 /**
  * Upload purposes that map 1:1 onto a single URL column on WeddingDetails.
@@ -94,6 +95,7 @@ export class WeddingService {
       // public access, so route it through the media proxy like every
       // other asset.
       pdfLogoUrl: this.toProxyUrl(wedding.pdfLogoUrl),
+      customPdfUrl: this.toProxyUrl(wedding.customPdfUrl),
       galleryUrls: wedding.galleryUrls.map((u) => this.toProxyUrl(u) ?? u),
       musicUrl: this.toProxyUrl(wedding.musicUrl),
     };
@@ -129,7 +131,16 @@ export class WeddingService {
       throw new BadRequestError(`Invalid purpose. Must be one of: ${ALLOWED_PURPOSES.join(', ')}`);
     }
     if (!ALLOWED_MIME_TYPES.includes(mimeType as (typeof ALLOWED_MIME_TYPES)[number])) {
-      throw new BadRequestError('Invalid file type. Allowed: JPEG, PNG, WebP, MP3, OGG');
+      throw new BadRequestError('Invalid file type. Allowed: JPEG, PNG, WebP, MP3, OGG, PDF');
+    }
+    // The purpose decides what the file may be: a PDF only fits the custom
+    // invitation slot, and that slot takes nothing but a PDF.
+    if ((purpose === 'pdf') !== (mimeType === 'application/pdf')) {
+      throw new BadRequestError(purpose === 'pdf' ? 'Please upload a PDF file.' : 'PDF files can only be used as the custom invitation.');
+    }
+    // mimetype comes from the client, so check the file's own signature too.
+    if (purpose === 'pdf' && buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      throw new BadRequestError("That file isn't a valid PDF.");
     }
 
     const resizeTarget = RESIZE_TARGETS[purpose];
@@ -150,6 +161,17 @@ export class WeddingService {
       uploadMimeType,
       uploadBuffer,
     );
+
+    if (purpose === 'pdf') {
+      // Uploading a custom PDF makes it the one guests download.
+      const existing = await this.prisma.weddingDetails.findUnique({ where: { adminId }, select: { customPdfUrl: true } });
+      await this.prisma.weddingDetails.updateMany({
+        where: { adminId },
+        data: { customPdfUrl: publicUrl, pdfSource: 'CUSTOM' },
+      });
+      if (existing?.customPdfUrl) await this.deleteOldObject(existing.customPdfUrl);
+      return { publicUrl };
+    }
 
     const singleImageField = SINGLE_IMAGE_FIELDS[purpose];
     if (singleImageField) {
@@ -237,6 +259,15 @@ export class WeddingService {
       data: { isPublished: !wedding.isPublished },
       select: { isPublished: true, weddingSlug: true },
     });
+  }
+
+  async deleteCustomPdf(adminId: string) {
+    const wedding = await this.prisma.weddingDetails.findUnique({ where: { adminId }, select: { customPdfUrl: true } });
+    if (!wedding) throw new NotFoundError('Wedding not found');
+
+    if (wedding.customPdfUrl) await this.deleteOldObject(wedding.customPdfUrl);
+
+    await this.prisma.weddingDetails.updateMany({ where: { adminId }, data: { customPdfUrl: null, pdfSource: 'GENERATED' } });
   }
 
   async deleteMusic(adminId: string) {

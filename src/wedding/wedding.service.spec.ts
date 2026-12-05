@@ -114,6 +114,36 @@ describe('WeddingService', () => {
       });
     });
 
+    it('stores a custom PDF, switches the source to CUSTOM and removes the previous file', async () => {
+      const prisma = prismaStub();
+      prisma.weddingDetails.findUnique.mockResolvedValue({ customPdfUrl: 'http://proxy/v1/media/old.pdf' });
+      const storage = storageStub();
+      const service = new WeddingService(prisma, storage);
+      await service.uploadPhoto('admin_1', 'pdf', 'application/pdf', Buffer.from('%PDF-1.4 body'));
+      expect(storage.uploadFile).toHaveBeenCalledWith('admin_1', 'pdf', 'application/pdf', expect.any(Buffer));
+      expect(prisma.weddingDetails.updateMany).toHaveBeenCalledWith({
+        where: { adminId: 'admin_1' },
+        data: { customPdfUrl: 'http://proxy/v1/media/new.jpg', pdfSource: 'CUSTOM' },
+      });
+      expect(storage.deleteObject).toHaveBeenCalledWith('some/key.jpg');
+    });
+
+    it('rejects a PDF upload whose bytes are not a PDF', async () => {
+      const storage = storageStub();
+      const service = new WeddingService(prismaStub(), storage);
+      await expect(service.uploadPhoto('admin_1', 'pdf', 'application/pdf', Buffer.from('<html>'))).rejects.toBeInstanceOf(
+        BadRequestError,
+      );
+      expect(storage.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-PDF file for the pdf purpose', async () => {
+      const service = new WeddingService(prismaStub(), storageStub());
+      await expect(service.uploadPhoto('admin_1', 'pdf', 'image/png', await pngBuffer())).rejects.toBeInstanceOf(
+        BadRequestError,
+      );
+    });
+
     it('rejects a cover that is not really an image, with a clear message', async () => {
       const service = new WeddingService(prismaStub(), storageStub());
       await expect(service.uploadPhoto('admin_1', 'cover', 'image/jpeg', Buffer.from('x'))).rejects.toThrow(

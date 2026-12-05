@@ -86,6 +86,8 @@ export const upsertWeddingSchema = z.object({
   fontFamily: z.enum(HEADING_FONTS).optional().nullable(),
   bodyFont: z.enum(BODY_FONTS).optional().nullable(),
   pdfLogoUrl: z.string().optional().nullable(),
+  customPdfUrl: z.string().optional().nullable(),
+  pdfSource: z.enum(['GENERATED', 'CUSTOM']).optional(),
   pdfFont: z.string().optional(),
   pdfWeddingDay: z.string().optional(),
   pdfStartTime: z.string().optional(),

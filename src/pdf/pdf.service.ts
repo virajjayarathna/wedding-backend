@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import puppeteer from 'puppeteer';
+import { Injectable, Logger } from '@nestjs/common';
+import { existsSync } from 'fs';
+import puppeteer, { Browser } from 'puppeteer';
 import { format } from 'date-fns';
 import { BadRequestError } from '../common/errors';
 
@@ -86,6 +87,48 @@ function format12Hour(timeStr: string | null | undefined): string {
   const ampm = hour >= 12 ? 'PM' : 'AM';
   const hour12 = hour % 12 || 12;
   return `${hour12}:${m} ${ampm}`;
+}
+
+const logger = new Logger('PdfService');
+
+/** Where a system-installed Chrome/Chromium/Edge usually lives, per platform. */
+const SYSTEM_BROWSER_PATHS = [
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+];
+
+/**
+ * puppeteer only downloads its own Chrome at install time. On a host where
+ * that download was skipped (or the cache isn't where the process runs),
+ * launch() throws "Could not find Chrome" and every invitation download
+ * fails with a 500. So: honour PUPPETEER_EXECUTABLE_PATH, try puppeteer's own
+ * browser, then fall back to a Chrome/Chromium/Edge already on the machine.
+ */
+async function launchBrowser(): Promise<Browser> {
+  const options = { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] };
+  const configured = process.env.PUPPETEER_EXECUTABLE_PATH;
+  if (configured) return puppeteer.launch({ ...options, executablePath: configured });
+
+  try {
+    return await puppeteer.launch(options);
+  } catch (primaryError) {
+    const fallback = SYSTEM_BROWSER_PATHS.find((p) => existsSync(p));
+    if (!fallback) {
+      logger.error(
+        'No Chrome found for PDF generation. Run "npx puppeteer browsers install chrome" on the server, ' +
+          'or set PUPPETEER_EXECUTABLE_PATH to an installed Chrome/Chromium.',
+      );
+      throw primaryError;
+    }
+    logger.warn(`Puppeteer's bundled Chrome is missing; using ${fallback}`);
+    return puppeteer.launch({ ...options, executablePath: fallback });
+  }
 }
 
 @Injectable()
@@ -380,10 +423,7 @@ export class PdfService {
 </html>
   `.trim();
 
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    });
+    const browser = await launchBrowser();
 
     try {
       const page = await browser.newPage();

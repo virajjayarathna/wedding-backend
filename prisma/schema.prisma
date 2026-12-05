@@ -101,6 +101,10 @@ model WeddingDetails {
   fontFamily    String?
   bodyFont      String?
   pdfLogoUrl    String?
+  /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.
+  customPdfUrl  String?
+  /// GENERATED (app-built card) | CUSTOM (uploaded customPdfUrl).
+  pdfSource     String     @default("GENERATED")
   pdfFont       String?
   pdfWeddingDay String?
   pdfStartTime  String?
