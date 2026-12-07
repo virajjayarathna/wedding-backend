@@ -135,6 +135,9 @@ export class InviteService {
         venueMapsUrl: weddingDetails.venueMapsUrl,
         brideFatherName: weddingDetails.brideFatherName,
         groomFatherName: weddingDetails.groomFatherName,
+        dressCode: weddingDetails.dressCode,
+        dressCodeNote: weddingDetails.dressCodeNote,
+        dressCodeColors: weddingDetails.dressCodeColors,
         timeline: weddingDetails.timeline,
         musicUrl: this.toProxyUrl(weddingDetails.musicUrl),
         musicType: weddingDetails.musicType,
@@ -155,7 +158,7 @@ export class InviteService {
         // card in place of the bride/groom initials monogram when set.
         pdfLogoUrl: this.toProxyUrl(weddingDetails.pdfLogoUrl),
         pdfFont: weddingDetails.pdfFont,
-        // Opening screen (envelope | garden); null lets the guest app decide.
+        // Opening screen (envelope | garden | heirloom); null lets the guest app decide.
         welcomeTemplate: weddingDetails.welcomeTemplate,
       },
     };

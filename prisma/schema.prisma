@@ -73,6 +73,12 @@ model WeddingDetails {
   venueMapsUrl  String?
   brideFatherName String?
   groomFatherName String?
+  // Dress code shown to guests (template 3 "Golden Heirloom" renders it):
+  // a short title ("Traditional or formal attire"), an optional note, and up
+  // to 8 suggested colours as 6-digit hex swatches.
+  dressCode       String?
+  dressCodeNote   String?
+  dressCodeColors String[]   @default([])
   // Flexible list of RSVP point-of-contact people (name + phone pairs, max 8),
   // configured in the admin "Venue & RSVP" tab. Guests reference entries here
   // by id via Guest.firstRsvpContactId / Guest.secondRsvpContactId.
@@ -102,7 +108,8 @@ model WeddingDetails {
   bodyFont      String?
   pdfLogoUrl    String?
   /// Guest opening screen: "envelope" (template 1) | "garden" (template 2,
-  /// "A Garden in Bloom"). Null = never chosen: the guest app falls back to its
+  /// "A Garden in Bloom") | "heirloom" (template 3, "Golden Heirloom" — also
+  /// swaps the invitation body). Null = never chosen: the guest app falls back to its
   /// WELCOME_TEMPLATES env map, then the envelope. Colours stay with themePreset.
   welcomeTemplate String?
   /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.

@@ -61,10 +61,33 @@ describe('upsertWeddingSchema weddingDate', () => {
   });
 });
 
+describe('upsertWeddingSchema dress code', () => {
+  it('accepts a title, note and hex colours', () => {
+    const result = upsertWeddingSchema.safeParse({
+      ...base,
+      dressCode: 'Traditional or formal attire',
+      dressCodeNote: 'Ivory, pearl, champagne or soft gold.',
+      dressCodeColors: ['#F7F3EA', '#C9A227'],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects colours that are not 6-digit hex, and more than 8', () => {
+    expect(upsertWeddingSchema.safeParse({ ...base, dressCodeColors: ['red'] }).success).toBe(false);
+    expect(upsertWeddingSchema.safeParse({ ...base, dressCodeColors: ['url(x)'] }).success).toBe(false);
+    expect(upsertWeddingSchema.safeParse({ ...base, dressCodeColors: Array(9).fill('#FFFFFF') }).success).toBe(false);
+  });
+
+  it('caps the title length', () => {
+    expect(upsertWeddingSchema.safeParse({ ...base, dressCode: 'x'.repeat(81) }).success).toBe(false);
+  });
+});
+
 describe('upsertWeddingSchema welcomeTemplate', () => {
   it('accepts the known opening templates and null', () => {
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'envelope' }).success).toBe(true);
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'garden' }).success).toBe(true);
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'heirloom' }).success).toBe(true);
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: null }).success).toBe(true);
   });
 

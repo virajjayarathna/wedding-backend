@@ -40,7 +40,7 @@ const httpUrl = urlWithProtocols(['https:', 'http:'], 'Must be an http(s):// lin
 
 const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
-export const WELCOME_TEMPLATES = ['envelope', 'garden'] as const;
+export const WELCOME_TEMPLATES = ['envelope', 'garden', 'heirloom'] as const;
 
 export const upsertWeddingSchema = z.object({
   brideName: z.string().min(1),
@@ -70,6 +70,11 @@ export const upsertWeddingSchema = z.object({
   venueMapsUrl: httpsUrl,
   brideFatherName: z.string().optional().nullable(),
   groomFatherName: z.string().optional().nullable(),
+  // Guest-facing dress code. Colours are strict hex: the guest app renders
+  // them as swatch backgrounds.
+  dressCode: z.string().trim().max(80).optional().nullable(),
+  dressCodeNote: z.string().trim().max(300).optional().nullable(),
+  dressCodeColors: z.array(hexColor).max(8, 'Up to 8 dress code colours.').optional(),
   musicUrl: httpUrl,
   musicType: z.enum(['SPOTIFY', 'UPLOAD']).optional().nullable(),
   // ── Theme ──────────────────────────────────────────────────────────────

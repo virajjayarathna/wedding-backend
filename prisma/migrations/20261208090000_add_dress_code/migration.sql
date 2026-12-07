@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "WeddingDetails" ADD COLUMN IF NOT EXISTS "dressCode" TEXT,
+ADD COLUMN IF NOT EXISTS "dressCodeNote" TEXT,
+ADD COLUMN IF NOT EXISTS "dressCodeColors" TEXT[] DEFAULT ARRAY[]::TEXT[];
