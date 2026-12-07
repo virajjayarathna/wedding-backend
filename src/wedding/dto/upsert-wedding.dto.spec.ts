@@ -60,3 +60,15 @@ describe('upsertWeddingSchema weddingDate', () => {
     expect(result.error?.issues.map((i) => i.message)).not.toContain(PAST_MESSAGE);
   });
 });
+
+describe('upsertWeddingSchema welcomeTemplate', () => {
+  it('accepts the known opening templates and null', () => {
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'envelope' }).success).toBe(true);
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'garden' }).success).toBe(true);
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: null }).success).toBe(true);
+  });
+
+  it('rejects an unknown template', () => {
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'disco' }).success).toBe(false);
+  });
+});

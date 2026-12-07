@@ -40,6 +40,7 @@ const httpUrl = urlWithProtocols(['https:', 'http:'], 'Must be an http(s):// lin
 
 const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
+export const WELCOME_TEMPLATES = ['envelope', 'garden'] as const;
 
 export const upsertWeddingSchema = z.object({
   brideName: z.string().min(1),
@@ -86,6 +87,9 @@ export const upsertWeddingSchema = z.object({
   fontFamily: z.enum(HEADING_FONTS).optional().nullable(),
   bodyFont: z.enum(BODY_FONTS).optional().nullable(),
   pdfLogoUrl: z.string().optional().nullable(),
+  // Guest opening screen. Must match WELCOME_TEMPLATES in the guest app
+  // (wedding-client-frontend/src/domain/welcome-template.ts). Null = default.
+  welcomeTemplate: z.enum(WELCOME_TEMPLATES).optional().nullable(),
   customPdfUrl: z.string().optional().nullable(),
   pdfSource: z.enum(['GENERATED', 'CUSTOM']).optional(),
   pdfFont: z.string().optional(),

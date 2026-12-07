@@ -155,6 +155,8 @@ export class InviteService {
         // card in place of the bride/groom initials monogram when set.
         pdfLogoUrl: this.toProxyUrl(weddingDetails.pdfLogoUrl),
         pdfFont: weddingDetails.pdfFont,
+        // Opening screen (envelope | garden); null lets the guest app decide.
+        welcomeTemplate: weddingDetails.welcomeTemplate,
       },
     };
   }

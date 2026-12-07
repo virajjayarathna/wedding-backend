@@ -21,6 +21,7 @@ function unpublishedWedding() {
     id: 'w1',
     adminId: 'a1',
     isPublished: false,
+    welcomeTemplate: 'garden',
     brideName: 'bhagya',
     groomName: 'viraj',
     weddingDate: new Date('2026-11-21T00:00:00Z'),
@@ -71,6 +72,8 @@ describe('InviteService', () => {
       expect(prisma.weddingDetails.findUnique).toHaveBeenCalledWith({ where: { id: 'w1' } });
       expect(data.guest).toMatchObject({ id: 'preview', firstName: 'Preview' });
       expect(data.wedding.brideName).toBe('bhagya');
+      // Preview shows the same opening screen guests will get.
+      expect(data.wedding.welcomeTemplate).toBe('garden');
     });
 
     it('rejects a preview token for a wedding that no longer exists', async () => {
