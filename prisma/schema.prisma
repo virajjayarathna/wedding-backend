@@ -109,7 +109,8 @@ model WeddingDetails {
   pdfLogoUrl    String?
   /// Guest opening screen: "envelope" (template 1) | "garden" (template 2,
   /// "A Garden in Bloom") | "heirloom" (template 3, "Golden Heirloom" — also
-  /// swaps the invitation body). Null = never chosen: the guest app falls back to its
+  /// swaps the invitation body) | "pavilion" (template 4, "Gilded Pavilion" — a
+  /// gatefold opening plus its own invitation body). Null = never chosen: the guest app falls back to its
   /// WELCOME_TEMPLATES env map, then the envelope. Colours stay with themePreset.
   welcomeTemplate String?
   /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.
