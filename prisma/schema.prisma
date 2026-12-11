@@ -112,7 +112,8 @@ model WeddingDetails {
   /// swaps the invitation body) | "pavilion" (template 4, "Gilded Pavilion" — a
   /// gatefold opening plus its own invitation body) | "crimson" (template 5,
   /// "Crimson Seal" — a wax-sealed envelope plus its own animated invitation
-  /// body). Null = never chosen: the guest app falls back to its
+  /// body) | "lantern" (template 6, "Lantern Dusk" — a lantern-lit painting plus
+  /// its own invitation body). Null = never chosen: the guest app falls back to its
   /// WELCOME_TEMPLATES env map, then the envelope. Colours stay with themePreset.
   welcomeTemplate String?
   /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.

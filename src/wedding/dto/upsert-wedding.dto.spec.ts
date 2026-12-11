@@ -90,6 +90,7 @@ describe('upsertWeddingSchema welcomeTemplate', () => {
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'heirloom' }).success).toBe(true);
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'pavilion' }).success).toBe(true);
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'crimson' }).success).toBe(true);
+    expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: 'lantern' }).success).toBe(true);
     expect(upsertWeddingSchema.safeParse({ ...base, welcomeTemplate: null }).success).toBe(true);
   });
 
