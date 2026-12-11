@@ -40,7 +40,7 @@ const httpUrl = urlWithProtocols(['https:', 'http:'], 'Must be an http(s):// lin
 
 const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
-export const WELCOME_TEMPLATES = ['envelope', 'garden', 'heirloom', 'pavilion'] as const;
+export const WELCOME_TEMPLATES = ['envelope', 'garden', 'heirloom', 'pavilion', 'crimson'] as const;
 
 export const upsertWeddingSchema = z.object({
   brideName: z.string().min(1),
