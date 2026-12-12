@@ -110,7 +110,9 @@ model WeddingDetails {
   /// "Crimson Seal" — a wax-sealed envelope plus its own animated invitation
   /// body) | "lantern" (template 6, "Lantern Dusk" — a lantern-lit painting plus
   /// its own invitation body) | "snowglobe" (template 7, "Winter Snow Globe" — a
-  /// globe that opens into its own invitation body). Null = never chosen: the guest app falls back to its
+  /// globe that opens into its own invitation body) | "enchanted" (template 8,
+  /// "Enchanted Door" — a flowering-tree door that opens into its own invitation
+  /// body). Null = never chosen: the guest app falls back to its
   /// WELCOME_TEMPLATES env map, then the envelope. Colours stay with themePreset.
   welcomeTemplate String?
   /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.
