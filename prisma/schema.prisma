@@ -112,7 +112,8 @@ model WeddingDetails {
   /// its own invitation body) | "snowglobe" (template 7, "Winter Snow Globe" — a
   /// globe that opens into its own invitation body) | "enchanted" (template 8,
   /// "Enchanted Door" — a flowering-tree door that opens into its own invitation
-  /// body). Null = never chosen: the guest app falls back to its
+  /// body) | "silk" (template 9, "Sage & Silk" — a sage envelope under a gold
+  /// wax seal that opens into its own invitation body). Null = never chosen: the guest app falls back to its
   /// WELCOME_TEMPLATES env map, then the envelope. Colours stay with themePreset.
   welcomeTemplate String?
   /// Admin-uploaded finished invitation PDF. Served instead of the generated card when pdfSource = CUSTOM.

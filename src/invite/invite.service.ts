@@ -147,7 +147,7 @@ export class InviteService {
         // card in place of the bride/groom initials monogram when set.
         pdfLogoUrl: this.toProxyUrl(weddingDetails.pdfLogoUrl),
         pdfFont: weddingDetails.pdfFont,
-        // Opening screen (envelope | garden | heirloom | pavilion | crimson | lantern | snowglobe | enchanted); null lets the guest app decide.
+        // Opening screen (envelope | garden | heirloom | pavilion | crimson | lantern | snowglobe | enchanted | silk); null lets the guest app decide.
         welcomeTemplate: weddingDetails.welcomeTemplate,
       },
     };
