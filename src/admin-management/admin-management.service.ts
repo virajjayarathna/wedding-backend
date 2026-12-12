@@ -135,9 +135,21 @@ export class AdminManagementService {
 
   async getAdmin(id: string) {
     await this.refreshLapsedStatuses();
+    // Explicit select, never `include`: include returns every scalar column,
+    // which would ship passwordHash / tokenVersion to the browser.
     return this.prisma.admin.findUniqueOrThrow({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        phone: true,
+        status: true,
+        ceremonyType: true,
+        subscriptionStart: true,
+        subscriptionEnd: true,
+        createdAt: true,
+        updatedAt: true,
         wedding: {
           select: {
             id: true,

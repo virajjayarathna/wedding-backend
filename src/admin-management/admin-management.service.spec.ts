@@ -6,7 +6,7 @@ jest.mock('bcryptjs');
 
 function prismaStub() {
   return {
-    admin: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), count: jest.fn() },
+    admin: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn(), count: jest.fn() },
     guest: { count: jest.fn() },
   } as any;
 }
@@ -29,6 +29,22 @@ function buildService(prisma = prismaStub(), adminExpiry = adminExpiryStub(), em
 
 describe('AdminManagementService', () => {
   afterEach(() => jest.resetAllMocks());
+
+  describe('getAdmin', () => {
+    it('uses an explicit select that never exposes credential or session columns', async () => {
+      const { service, prisma } = buildService();
+      prisma.admin.findUniqueOrThrow.mockResolvedValue({ id: 'a1' });
+
+      await service.getAdmin('a1');
+
+      const args = prisma.admin.findUniqueOrThrow.mock.calls[0][0];
+      expect(args.include).toBeUndefined();
+      expect(args.select).toEqual(expect.objectContaining({ createdAt: true, wedding: expect.any(Object) }));
+      for (const secret of ['passwordHash', 'tokenVersion', 'passwordSetAt', 'isTemporaryPassword', 'mustChangePassword']) {
+        expect(args.select).not.toHaveProperty(secret);
+      }
+    });
+  });
 
   describe('createAdmin', () => {
     it('throws ConflictError when the email is already taken', async () => {
