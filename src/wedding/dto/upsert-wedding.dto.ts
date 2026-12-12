@@ -77,18 +77,10 @@ export const upsertWeddingSchema = z.object({
   dressCodeColors: z.array(hexColor).max(8, 'Up to 8 dress code colours.').optional(),
   musicUrl: httpUrl,
   musicType: z.enum(['SPOTIFY', 'UPLOAD']).optional().nullable(),
-  // ── Theme ──────────────────────────────────────────────────────────────
-  // The client serialises these into a <style> block, so colours are pinned
-  // to a strict 6-digit hex and fonts to the families layout.tsx actually
-  // loads. Nullable = "clear this override and fall back to the preset".
-  themePreset: z.string().max(40).optional().nullable(),
-  primaryColor: hexColor.optional().nullable(),
-  accentColor: hexColor.optional().nullable(),
-  bgColor: hexColor.optional().nullable(),
-  surfaceColor: hexColor.optional().nullable(),
-  cardColor: hexColor.optional().nullable(),
-  textColor: hexColor.optional().nullable(),
-  mutedColor: hexColor.optional().nullable(),
+  // ── Typography ─────────────────────────────────────────────────────────
+  // Fonts are pinned to the families layout.tsx actually loads. Nullable =
+  // "clear this override and fall back to the default pairing". Theme colour
+  // fields (themePreset, *Color) are no longer accepted: templates own colour.
   fontFamily: z.enum(HEADING_FONTS).optional().nullable(),
   bodyFont: z.enum(BODY_FONTS).optional().nullable(),
   pdfLogoUrl: z.string().optional().nullable(),

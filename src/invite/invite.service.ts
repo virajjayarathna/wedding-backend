@@ -3,7 +3,6 @@ import { PrismaService } from '../common/prisma.service';
 import { BadRequestError, NotFoundError } from '../common/errors';
 import { MEDIA_STORAGE_ADAPTER, MediaStorageAdapter } from '../storage/media-storage-adapter.interface';
 import { PdfService } from '../pdf/pdf.service';
-import { resolvePdfTheme } from '../pdf/theme.util';
 import { assertInviteAccessible } from './invite-access.util';
 import { verifyPreviewToken } from '../common/preview-token.util';
 import { RsvpDto } from './dto/rsvp.dto';
@@ -141,17 +140,7 @@ export class InviteService {
         timeline: weddingDetails.timeline,
         musicUrl: this.toProxyUrl(weddingDetails.musicUrl),
         musicType: weddingDetails.musicType,
-        // Theme. Consumed by the client's resolveTheme() — sent whole,
-        // including nulls, because "unset" is meaningful there (fall back
-        // to the preset).
-        themePreset: weddingDetails.themePreset,
-        primaryColor: weddingDetails.primaryColor,
-        accentColor: weddingDetails.accentColor,
-        bgColor: weddingDetails.bgColor,
-        surfaceColor: weddingDetails.surfaceColor,
-        cardColor: weddingDetails.cardColor,
-        textColor: weddingDetails.textColor,
-        mutedColor: weddingDetails.mutedColor,
+        // Typography overrides; null = default pairing.
         fontFamily: weddingDetails.fontFamily,
         bodyFont: weddingDetails.bodyFont,
         // Custom logo uploaded in the admin PDF tab — shown on the invite
@@ -241,11 +230,6 @@ export class InviteService {
       return this.loadCustomPdf(weddingDetails.customPdfUrl, weddingDetails.brideName, weddingDetails.groomName);
     }
 
-    // Resolve the couple's theme the same way the web invitation does, so
-    // the downloadable PDF isn't stuck on gold when they've picked another
-    // palette.
-    const pdfTheme = resolvePdfTheme(weddingDetails);
-
     const buffer = await this.pdfService.generateInvitationPdf(
       {
         brideName: weddingDetails.brideName,
@@ -254,10 +238,6 @@ export class InviteService {
         weddingDate: weddingDetails.weddingDate,
         venueName: weddingDetails.venueName,
         venueAddress: weddingDetails.venueAddress,
-        primaryColor: pdfTheme.primary,
-        accentColor: pdfTheme.primaryLight,
-        textColor: pdfTheme.text,
-        cardColor: pdfTheme.card,
         pdfLogoUrl: weddingDetails.pdfLogoUrl,
         pdfFont: weddingDetails.pdfFont,
         pdfWeddingDay: weddingDetails.pdfWeddingDay,

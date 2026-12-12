@@ -19,8 +19,6 @@ function completeWedding(overrides: Partial<PdfWeddingData> = {}): PdfWeddingDat
     groomName: 'Bob',
     weddingDate: '2026-12-25T10:00:00.000Z',
     venueName: 'Winter Wonderland',
-    primaryColor: '#ff0000',
-    accentColor: '#00ff00',
     pdfFont: 'Great Vibes',
     pdfWeddingDay: 'Friday',
     pdfStartTime: '18:00',
@@ -56,8 +54,8 @@ describe('PdfService', () => {
     expect(html).toContain('Alice');
     expect(html).toContain('Bob');
     expect(html).toContain('Winter Wonderland');
-    expect(html).toContain('#ff0000');
-    expect(html).toContain('#00ff00');
+    expect(html).toContain('#D4AF37');
+    expect(html).toContain('#E6D5B8');
     expect(html).toContain('JOHN DOE');
   });
 });

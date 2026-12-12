@@ -22,13 +22,6 @@ export interface PdfWeddingData {
   weddingDate: string | Date;
   venueName?: string | null;
   venueAddress?: string | null;
-  // Already-resolved theme colours (see theme.util.ts). The caller resolves
-  // them so the PDF matches the web invitation's palette rather than
-  // falling back to gold whenever a couple has only set a preset.
-  primaryColor?: string;
-  accentColor?: string;
-  textColor?: string;
-  cardColor?: string;
   pdfLogoUrl?: string | null;
   pdfFont?: string | null;
   pdfWeddingDay?: string | null;
@@ -157,10 +150,11 @@ export class PdfService {
     const rsvpDate = new Date(wedding.rsvpDeadline);
     const formattedRsvpDate = format(rsvpDate, 'MMMM do, yyyy');
 
-    const primaryColor = wedding.primaryColor || '#C5A059'; // Default Gold
-    const accentColor = wedding.accentColor || '#E8E8E8'; // Default Grey
-    const textColor = wedding.textColor || '#333333';
-    const cardColor = wedding.cardColor || '#FFFFFF';
+    // Fixed Classic Gold palette; the PDF no longer follows a per-wedding theme.
+    const primaryColor = '#D4AF37';
+    const accentColor = '#E6D5B8';
+    const textColor = '#333230';
+    const cardColor = '#FFFFFF';
 
     // Build the RSVP contact lines from this guest's assigned first/second
     // RSVP contacts (configured in Venue & RSVP, same source as the Guests
